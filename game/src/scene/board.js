@@ -1,6 +1,6 @@
 import {
   AdditiveBlending, BackSide, BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DirectionalLight,
-  Fog, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial,
+  Fog, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
   NeutralToneMapping, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Quaternion, RingGeometry, Scene,
   SphereGeometry, SRGBColorSpace, Vector3, WebGLRenderer,
 } from 'three';
@@ -10,6 +10,7 @@ import { h } from '../ui/dom';
 import {
   COLORS, Kit, beamTexture, boardFloor, capacitor, coil, glowTexture, processor, ramStick, resistor,
 } from './kit';
+import { Snapshot } from './snapshot';
 
 const TINTS = {
   base: '#d3efe3', low: '#6fdcae', high: '#ff9d7a', pivot: '#ffd35c', bad: '#f0476b', wait: '#8fc4ae',
@@ -20,6 +21,10 @@ const LEDS = {
 const GOLD = { color: COLORS.gold, metalness: 0.9, roughness: 0.3 };
 /** Cor do fundo atrás da placa, igual à do CSS (--noite). */
 const NIGHT = '#04261b';
+/** Teto de pontos por imagem, para ecrãs grandes de alta densidade. */
+const MOST_PIXELS = 3.2e6;
+/** Camada das luzes que correm: desenha-se à parte da cena parada. */
+const LIGHTS = 1;
 const STILL_KEY = 'proximo-passo:luzes-paradas';
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
@@ -77,6 +82,15 @@ const onFloor = (mesh) => {
  */
 class Board {
   constructor() {
+    // Rascunhos reaproveitados em cada imagem, para não encher a memória de objetos.
+    this.draft = {
+      point: new Vector3(),
+      one: new Vector3(1, 1, 1),
+      up: new Vector3(0, 1, 0),
+      turn: new Quaternion(),
+      matrix: new Matrix4(),
+      flat: new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2),
+    };
     this.scene = new Scene();
     this.camera = new PerspectiveCamera(32, 1, 0.1, 200);
     this.layer = h('div', { class: 'hot' });
@@ -90,6 +104,8 @@ class Board {
     this.kit = new Kit();
     this.routes = [];
     this.clock = 0;
+    this.quality = 1;
+    this.pace = [];
     this.build();
     this.clear();
     new ResizeObserver(() => this.fit()).observe(this.element);
@@ -128,11 +144,13 @@ class Board {
     this.sun = sun;
     const rim = new DirectionalLight('#7dffd0', 1.5);
     rim.position.set(8, 6, -12);
+    this.rim = rim;
     scene.add(sun, rim, boardFloor());
     this.glow = glowTexture();
     this.beam = beamTexture();
     // As sombras só se refazem quando alguma peça se mexe, não a cada passagem das luzes.
     renderer.shadowMap.autoUpdate = false;
+    this.snapshot = new Snapshot();
     this.lights();
   }
 
@@ -191,6 +209,8 @@ class Board {
   }
 
   clear() {
+    if (this.leave) this.leave();
+    this.slot = null;
     this.tweens = [];
     this.speed = 1;
     this.world.traverse((item) => {
@@ -228,13 +248,26 @@ class Board {
 
   fit() {
     const { clientWidth: width, clientHeight: height } = this.element;
+    Object.assign(this, { width, height });
     if (!width || !height || !this.box) return;
     const { camera, box } = this;
     if (this.renderer) {
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.sharp || 2));
+      const crisp = Math.min(window.devicePixelRatio, 2, Math.sqrt(MOST_PIXELS / (width * height)));
+      this.renderer.setPixelRatio(Math.max(1, crisp * this.quality));
       this.renderer.setSize(width, height, false);
     }
-    camera.aspect = width / height;
+    // A cena pode ocupar a página toda e enquadrar as peças só numa parte dela, a `slot`.
+    const area = {
+      left: 0, top: 0, width, height,
+    };
+    if (this.slot && this.slot.isConnected) {
+      const [all, part] = [this.element.getBoundingClientRect(), this.slot.getBoundingClientRect()];
+      Object.assign(area, {
+        left: part.left - all.left, top: part.top - all.top, width: part.width, height: part.height,
+      });
+    }
+    camera.clearViewOffset();
+    camera.aspect = area.width / area.height;
     camera.updateProjectionMatrix();
     const corners = box.x.flatMap((x) => box.y.flatMap((y) => box.z.map((z) => new Vector3(x, y, z))));
     const middle = ([a, b]) => (a + b) / 2;
@@ -263,7 +296,47 @@ class Board {
       target.addScaledVector(new Vector3(0, 1, 0).applyQuaternion(camera.quaternion), shift);
     }
     look(distance);
+    this.pose = { position: camera.position.clone(), target: target.clone() };
+    camera.setViewOffset(area.width, area.height, -area.left, -area.top, width, height);
     this.draw();
+  }
+
+  /**
+   * Entrada de cinema: a câmara parte rente à placa, às escuras, e sobe até ao enquadramento
+   * final enquanto as luzes se ligam. Qualquer toque ou tecla salta para o fim.
+   */
+  async flyIn({ from, over, look }, ms = 5200) {
+    if (!this.renderer || calm.matches) return;
+    const {
+      camera, sun, rim, scene,
+    } = this;
+    const [start, bend, first] = [from, over, look].map((point) => new Vector3(...point));
+    const [a, b] = [new Vector3(), new Vector3()];
+    const [day, edge, air] = [sun.intensity, rim.intensity, scene.environmentIntensity];
+    const skip = () => this.tweens.forEach((tween) => Object.assign(tween, { time: tween.ms }));
+    const events = ['pointerdown', 'keydown', 'wheel'];
+    events.forEach((type) => window.addEventListener(type, skip, { passive: true }));
+    this.leave = () => {
+      events.forEach((type) => window.removeEventListener(type, skip));
+      sun.intensity = day;
+      rim.intensity = edge;
+      scene.environmentIntensity = air;
+      this.leave = null;
+    };
+    await this.tween(ms, (t) => {
+      const { position, target } = this.pose;
+      const at = t * t * t * (t * (t * 6 - 15) + 10);
+      a.lerpVectors(start, bend, at);
+      b.lerpVectors(bend, position, at);
+      camera.position.lerpVectors(a, b, at);
+      camera.lookAt(a.lerpVectors(first, target, Math.min(1, at * 1.25)));
+      camera.updateMatrixWorld();
+      const power = Math.min(1, t * 1.5) ** 2;
+      sun.intensity = day * (0.06 + 0.94 * power);
+      rim.intensity = edge * (0.25 + 0.75 * power);
+      scene.environmentIntensity = air * (0.12 + 0.88 * power);
+    });
+    if (this.leave) this.leave();
   }
 
   /** Pede um fotograma completo: peças, sombras e botões. */
@@ -273,15 +346,15 @@ class Board {
   }
 
   schedule() {
-    if (this.waiting || !(this.dirty || this.alive)) return;
+    if (this.waiting || !(this.dirty || this.tweens.length || this.alive)) return;
     this.waiting = requestAnimationFrame((now) => this.paint(now));
   }
 
   paint(now) {
     this.waiting = 0;
-    const full = this.dirty || this.tweens.length > 0;
-    // Só com as luzes a correr, 30 imagens por segundo chegam e poupam bateria.
-    if (!full && now - this.shown < 30) {
+    const full = this.dirty || this.tweens.some(({ quiet }) => !quiet);
+    // Só com as luzes a correr, 60 imagens por segundo chegam, mesmo em ecrãs de 120.
+    if (!full && now - this.shown < 13) {
       this.schedule();
       return;
     }
@@ -298,32 +371,57 @@ class Board {
       if (tween.time < tween.ms) this.tweens.push(tween);
       else over.push(tween.done);
     });
-    if (this.last && running.length) this.watchSpeed(now - this.last);
+    if (this.last && full) this.watchSpeed(now - this.last);
     this.last = this.tweens.length ? now : 0;
     if (!this.kit.empty) this.settle();
     if (full) this.placeRods();
     this.runPulses(gap);
-    if (this.renderer) {
-      if (full) this.renderer.shadowMap.needsUpdate = true;
-      this.renderer.render(this.scene, this.camera);
-    }
+    if (this.renderer) this.render(full);
     if (full) this.placeSpots();
     over.forEach((done) => done());
-    if (this.tweens.length) this.draw();
-    else this.schedule();
+    this.schedule();
   }
 
-  /** Se o aparelho não acompanha as animações, baixa a resolução uma vez. */
-  watchSpeed(ms) {
-    if (this.sharp) return;
-    this.pace = [...(this.pace || []), ms].slice(-40);
-    if (this.pace.length < 40 || this.pace.reduce((sum, item) => sum + item, 0) / 40 < 30) return;
-    this.sharp = 1.25;
-    this.sun.shadow.mapSize.set(1024, 1024);
-    if (this.sun.shadow.map) {
-      this.sun.shadow.map.dispose();
-      this.sun.shadow.map = null;
+  render(full) {
+    const { renderer, scene, camera } = this;
+    if (full) {
+      camera.layers.enable(LIGHTS);
+      renderer.shadowMap.needsUpdate = true;
+      renderer.render(scene, camera);
+      this.taken = false;
+      return;
     }
+    if (!this.taken) {
+      camera.layers.set(0);
+      renderer.render(scene, camera);
+      this.snapshot.take(renderer, scene, camera);
+      this.taken = true;
+    }
+    this.snapshot.show(renderer);
+    camera.layers.set(LIGHTS);
+    renderer.autoClear = false;
+    renderer.render(scene, camera);
+    renderer.autoClear = true;
+    camera.layers.set(0);
+  }
+
+  /** Se o aparelho não acompanha as animações, baixa a resolução, no máximo duas vezes. */
+  watchSpeed(ms) {
+    if (this.settled || ms > 250) return;
+    this.pace.push(ms);
+    if (this.pace.length < 40) return;
+    const average = this.pace.reduce((sum, item) => sum + item, 0) / this.pace.length;
+    this.pace = [];
+    const helped = !this.before || average < this.before * 0.9;
+    if (average < 24 || !helped || this.quality < 0.6) {
+      // Se baixar não ajudou, o limite é outro: volta a nitidez.
+      if (!helped) this.quality = 1;
+      this.settled = this.quality < 1 || !helped;
+      if (!helped) this.fit();
+      return;
+    }
+    this.before = average;
+    this.quality *= 0.75;
     this.fit();
   }
 
@@ -339,6 +437,7 @@ class Board {
     }), count);
     mesh.frustumCulled = false;
     mesh.renderOrder = -1;
+    mesh.layers.set(LIGHTS);
     this.world.add(mesh);
     const runs = Array.from({ length: count }, (_, index) => ({
       ...long[Math.floor((index * long.length) / count)], speed: 2.6 + ((index * 7) % 5) * 0.5, start: index * 7.3,
@@ -353,9 +452,9 @@ class Board {
     mesh.visible = this.alive;
     if (!mesh.visible) return;
     this.clock += gap / 1000;
-    const matrix = new Matrix4();
-    const flat = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2);
-    const up = new Vector3(0, 1, 0);
+    const {
+      point, one, up, turn, matrix, flat,
+    } = this.draft;
     runs.forEach(({
       legs, length, speed, start,
     }, index) => {
@@ -365,12 +464,8 @@ class Board {
         left -= item.length;
         return false;
       }) || legs.at(-1);
-      const turn = new Quaternion().setFromAxisAngle(up, leg.angle).multiply(flat);
-      matrix.compose(
-        new Vector3(leg.x + leg.dx * left, 0.07, leg.z + leg.dz * left),
-        turn,
-        new Vector3(1, 1, 1),
-      );
+      turn.setFromAxisAngle(up, leg.angle).multiply(flat);
+      matrix.compose(point.set(leg.x + leg.dx * left, 0.07, leg.z + leg.dz * left), turn, one);
       mesh.setMatrixAt(index, matrix);
     });
     mesh.instanceMatrix.needsUpdate = true;
@@ -387,7 +482,13 @@ class Board {
 
   /** Pausa de leitura. Não resolve se a cena for limpa entretanto. */
   wait(ms) {
-    return this.tween(ms, () => {});
+    // Não mexe em nada na cena: durante a pausa, a placa não precisa de se redesenhar.
+    return new Promise((done) => {
+      this.tweens.push({
+        ms, done, time: 0, quiet: true, update: () => {},
+      });
+      this.schedule();
+    });
   }
 
   /** Põe um elemento da página por cima da caixa com estes cantos [x, y, z], com pelo menos `least` px. */
@@ -398,19 +499,28 @@ class Board {
   }
 
   placeSpots() {
-    const { clientWidth: width, clientHeight: height } = this.element;
-    this.spots.forEach(({ element, corners, least = 0 }) => {
-      const points = corners().map((point) => new Vector3(...point).project(this.camera));
-      const xs = points.map(({ x }) => ((x + 1) / 2) * width);
-      const ys = points.map(({ y }) => ((1 - y) / 2) * height);
-      const left = Math.min(...xs);
-      const top = Math.min(...ys);
-      const wide = Math.max(...xs) - left;
-      const tall = Math.max(...ys) - top;
-      const [padX, padY] = [Math.max(0, least - wide) / 2, Math.max(0, least - tall) / 2];
-      element.style.translate = `${left - padX}px ${top - padY}px`;
-      element.style.width = `${wide + padX * 2}px`;
-      element.style.height = `${tall + padY * 2}px`;
+    const { width, height, camera } = this;
+    const { point } = this.draft;
+    this.spots.forEach((spot) => {
+      const { element, corners, least = 0 } = spot;
+      let [left, right, top, bottom] = [Infinity, -Infinity, Infinity, -Infinity];
+      corners().forEach((corner) => {
+        point.set(...corner).project(camera);
+        const [x, y] = [((point.x + 1) / 2) * width, ((1 - point.y) / 2) * height];
+        left = Math.min(left, x);
+        right = Math.max(right, x);
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y);
+      });
+      const [padX, padY] = [Math.max(0, least - right + left) / 2, Math.max(0, least - bottom + top) / 2];
+      const size = [right - left + padX * 2, bottom - top + padY * 2];
+      const place = [left - padX, top - padY, ...size].map((n) => n.toFixed(1));
+      // Só mexe na página quando o botão mudou mesmo de sítio.
+      if (spot.place === place.join()) return;
+      spot.place = place.join();
+      element.style.translate = `${place[0]}px ${place[1]}px`;
+      element.style.width = `${place[2]}px`;
+      element.style.height = `${place[3]}px`;
     });
   }
 
@@ -486,8 +596,25 @@ class Board {
     });
   }
 
+  /** Fila de peças altas à volta do mapa, para a câmara passar entre elas. */
+  skyline({ x: [left, right], z: [back, front] }) {
+    if (this.narrow) return;
+    const { kit } = this;
+    [0, 1, 2, 3].forEach((item) => {
+      const z = front + 1.6 - item * 2.6;
+      capacitor(kit, left - 1.9 - (item % 2) * 1.2, z, 0.5, 1.5 + (item % 3) * 0.35);
+      capacitor(kit, right + 2.1 + (item % 2) * 1.2, z - 1, 0.5, 1.4 + (item % 3) * 0.3);
+    });
+    [0, 1].forEach((item) => {
+      ramStick(kit, left - 6.4, front + 0.6 - item * 1.3, 5);
+      ramStick(kit, (left + right) / 2 - 1.5, back - 3.4 - item * 1.3, 6.5);
+    });
+    coil(kit, left - 4.6, back + 1);
+    coil(kit, left - 6.3, back + 1);
+  }
+
   chip({
-    x, z, width, depth, name, size = 60, leds = [], link,
+    x, z, width, depth, name, size = 60, leds = [], link, landing,
   }) {
     const group = new Group();
     const body = rounded(width, 0.5, depth, solid('#1d2422', { roughness: 0.65 }));
@@ -524,6 +651,7 @@ class Board {
     group.add(...parts.build());
     group.position.set(x, 0, z);
     this.world.add(group);
+    if (landing !== undefined && !calm.matches && this.renderer) this.land(group, landing);
     if (!link) return;
     const rise = (height) => this.tween(calm.matches ? 1 : 140, (t) => {
       group.position.y += (height - group.position.y) * t;
@@ -538,14 +666,7 @@ class Board {
   /** Bloco com um valor; a altura é o valor. */
   block(id, value, { x, y = 0, z = 0 }, { rise = 0.22, height = 0.6 + value * rise, ghost = false } = {}) {
     const tint = ghost ? 'pivot' : 'base';
-    const material = new MeshPhysicalMaterial({
-      color: TINTS[tint],
-      roughness: 0.4,
-      clearcoat: 0.6,
-      clearcoatRoughness: 0.2,
-      transparent: ghost,
-      opacity: ghost ? 0.7 : 1,
-    });
+    const material = solid(TINTS[tint], { roughness: 0.28, transparent: ghost, opacity: ghost ? 0.7 : 1 });
     const body = rounded(1, height, 1, material, 0.12);
     body.castShadow = !ghost;
     body.position.y = height / 2 + 0.1;
@@ -721,8 +842,22 @@ class Board {
     });
   }
 
+  /** O chip cai do alto e assenta na placa, `after` milissegundos depois. */
+  land(group, after) {
+    const [high, fall] = [9, 620];
+    let down = false;
+    this.tween(after + fall, (t) => {
+      const part = Math.max(0, (t * (after + fall) - after) / fall);
+      group.position.y = high * (1 - part ** 2);
+      group.visible = part > 0;
+      if (part < 1 || down) return;
+      down = true;
+      this.ripple(group.position.x, group.position.z, 2);
+    });
+  }
+
   /** Onda de luz no sítio onde um bloco pousa. */
-  ripple(x, z) {
+  ripple(x, z, size = 1) {
     if (calm.matches || !this.renderer) return;
     const material = new MeshBasicMaterial({
       color: '#7dffd0', transparent: true, depthWrite: false, blending: AdditiveBlending,
@@ -731,7 +866,7 @@ class Board {
     ring.position.set(x, 0.14, z);
     this.world.add(ring);
     this.tween(460, (t) => {
-      ring.scale.setScalar(0.6 + ease(t) * 1.1);
+      ring.scale.setScalar(size * (0.6 + ease(t) * 1.1));
       material.opacity = 0.7 * (1 - t);
       if (t < 1) return;
       ring.removeFromParent();

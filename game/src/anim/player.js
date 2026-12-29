@@ -122,8 +122,10 @@ export function filmPlayer(film, { cover = false } = {}) {
   const paint = (part) => {
     const t = ease(Math.min(1, clock / MOVE));
     const places = new Map();
+    const moved = new Set();
     live.forEach((entry, id) => {
       const { from, to, now } = entry;
+      if (entry.fresh || NUMBERS.some((key) => to[key] !== undefined && from[key] !== to[key])) moved.add(id);
       NUMBERS.forEach((key) => {
         if (to[key] !== undefined) now[key] = from[key] === undefined ? to[key] : from[key] + (to[key] - from[key]) * t;
       });
@@ -131,6 +133,9 @@ export function filmPlayer(film, { cover = false } = {}) {
     });
     live.forEach((entry, id) => {
       const item = places.get(id);
+      // As peças paradas já estão pintadas.
+      if (!moved.has(id) && !(item.kind === 'link' && (moved.has(item.from) || moved.has(item.to)))) return;
+      entry.fresh = false;
       entry.group.style.opacity = item.opacity;
       if (item.x !== undefined) entry.group.setAttribute('transform', `translate(${item.x} ${item.y})`);
       if (item.kind === 'link') paintLink(entry.parts, item, places);
@@ -159,6 +164,7 @@ export function filmPlayer(film, { cover = false } = {}) {
         live.set(id, entry);
       }
       entry.group.setAttribute('class', `${item.kind} ${item.tone}`);
+      entry.fresh = true;
       entry.from = { ...entry.now };
       entry.to = item;
     });

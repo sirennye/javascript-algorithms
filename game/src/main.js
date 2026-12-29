@@ -15,8 +15,23 @@ const app = document.querySelector('#app');
 
 const statuses = (world) => [...world.levels.map(({ id }) => status(id)), examStatus(`exame-${world.id}`)];
 
+/** A entrada completa só acontece uma vez por visita. */
+let entered = false;
+
+/** Primeiro nível que ainda não foi praticado, pela ordem das aulas. */
+function nextLevel() {
+  return STUDY_LEVELS.find(({ id }) => ['novo', 'visto'].includes(status(id)))
+    || STUDY_LEVELS.find(({ id }) => status(id) !== 'dominado');
+}
+
 function homeView() {
-  const view = h('nav', { class: 'view map', 'aria-label': 'Temas do teste' });
+  const view = h('nav', { class: 'view stage3d', 'aria-label': 'Temas do teste' });
+  const slot = h('div', { class: 'map' });
+  const first = !entered;
+  entered = true;
+  const next = nextLevel();
+  const started = STUDY_LEVELS.some(({ id }) => status(id) !== 'novo');
+  const nextText = next && `${started ? 'Continuar' : 'Começar'}: ${next.title}`;
   const due = todayQueue().length;
   const links = WORLDS.map((world) => {
     const done = statuses(world);
@@ -25,7 +40,7 @@ function homeView() {
   });
 
   const build = (board) => {
-    const shape = view.clientWidth / view.clientHeight;
+    const shape = slot.clientWidth / slot.clientHeight;
     let columns = shape > 1.5 ? 4 : 3;
     if (shape < 0.95) columns = 2;
     const wide = columns > 2;
@@ -37,10 +52,19 @@ function homeView() {
       return [((index % columns) - (inRow - 1) / 2) * stepX, (row - (rows - 1) / 2) * stepZ];
     };
     board.mount(view);
+    board.slot = slot;
     WORLDS.forEach((world, index) => {
       const [x, z] = place(index);
       board.chip({
-        x, z, width: 3.3, depth: 1.8, name: world.chip, size: 74, leds: statuses(world), link: links[index],
+        x,
+        z,
+        width: 3.3,
+        depth: 1.8,
+        name: world.chip,
+        size: 74,
+        leds: statuses(world),
+        link: links[index],
+        landing: first ? 1500 + index * 190 : undefined,
       });
       if (!index) return;
       // Pistas de tema em tema, pela ordem das aulas. Ficam douradas quando o anterior está dominado.
@@ -54,27 +78,30 @@ function homeView() {
     const x = ((columns - 1) * stepX) / 2 + 1.75;
     const z = ((rows - 1) * stepZ) / 2 + 1.1;
     const box = { x: [-x, x], y: [0, 0.6], z: [-z, z] };
-    board.frame(box, wide ? 1.3 : 2.2);
+    board.frame(box, wide ? 1.12 : 2);
     board.scenery(box, { open: true });
+    board.skyline(box);
+    if (!first) return;
+    board.flyIn({
+      from: [-x - 7, 1.1, z + 2.5], over: [-x * 0.5, 3.2, z + 9], look: [x * 0.4, 0.8, -z - 3],
+    });
   };
   getBoard().then((board) => { if (view.isConnected) build(board); });
 
-  return [h('main', { class: 'home' }, [
+  return [h('main', { class: first ? 'home opening' : 'home' }, [
     h('div', { class: 'intro' }, [
       h('h1', { tabindex: -1 }, 'Próximo passo'),
       h('p', {}, 'Entra na memória do computador e executa tu os algoritmos do teste de AED.'),
-      h('div', { class: 'row' }, due ? [
-        h('a', { class: 'main', href: '#revisao' }, `Revisão do dia: ${due} para rever`),
-        h('a', { class: 'plain', href: '#mundo-3' }, 'Treinar Ordenação'),
-      ] : [
-        h('a', { class: 'main', href: '#mundo-3' }, 'Treinar Ordenação'),
+      h('div', { class: 'row' }, [
+        due ? h('a', { class: 'main', href: '#revisao' }, `Revisão do dia: ${due} para rever`) : null,
+        next ? h('a', { class: due ? 'plain' : 'main', href: `#nivel-${next.id}` }, nextText) : null,
         h('a', { class: 'plain', href: '#exame-geral' }, 'Fazer o exame geral'),
       ]),
-      due ? h('a', { href: '#exame-geral' }, 'Fazer o exame geral') : null,
       h('p', { class: 'note' }, 'Cada luz de um chip é um nível ou exame:'),
       h('ul', { class: 'legend' }, Object.keys(STATUS_NAMES).map((key) => h('li', {}, badge(key)))),
     ]),
     view,
+    slot,
   ])];
 }
 

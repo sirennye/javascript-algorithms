@@ -83,10 +83,13 @@ async function play(ctx, races) {
 
     // Uma comparação por instante para todos: a pista para quando o array fica ordenado.
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const shown = new Map();
     await board.tween(calm ? 1 : RACE_TIME, (t) => lanes.forEach(({
-      frames, show, count, button,
+      name, frames, show, count, button,
     }) => {
       const at = Math.max(1, Math.min(frames.length, Math.ceil(t * most)));
+      if (shown.get(name) === at) return;
+      shown.set(name, at);
       const over = at === frames.length;
       const first = over && frames.length === least;
       const { array: now, hot } = frames[at - 1];

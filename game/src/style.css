@@ -47,15 +47,17 @@ button:disabled { cursor: default; }
 .view { position: relative; }
 .scene { position: absolute; inset: 0; }
 .scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.scene canvas { mask: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent), linear-gradient(transparent, #000 12%, #000 97%, transparent); mask-composite: intersect; }
-.still { position: absolute; right: 8px; top: 8px; width: 44px; height: 44px; padding: 0; border: 2px solid #7fb8a3; border-radius: 6px; background: var(--noite); }
+.still { position: absolute; z-index: 1; right: 8px; top: 8px; width: 44px; height: 44px; padding: 0; border: 2px solid #7fb8a3; border-radius: 6px; background: var(--noite); }
 .still::before { content: ''; display: block; width: 14px; height: 16px; margin: auto; border: solid #fff; border-width: 0 5px; }
 .still.off::before { border: solid transparent; border-width: 8px 0 8px 14px; border-left-color: #fff; width: 0; height: 0; }
 .still:hover { background: var(--fundo); }
 .flat .still { display: none; }
 @media (prefers-reduced-motion: reduce) { .still { display: none; } }
-.map .scene canvas { mask-image: linear-gradient(90deg, transparent, #000 16%, #000 96%, transparent), linear-gradient(transparent, #000 4%, #000 98%, transparent); }
-.hot { position: absolute; inset: 0; overflow: hidden; }
+/* As bordas escurecem com um degradé por cima, mais leve do que uma máscara na tela 3D. */
+.scene::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, var(--noite), transparent 6%, transparent 94%, var(--noite)), linear-gradient(var(--noite), transparent 12%, transparent 96%, var(--noite)); }
+.stage3d .scene::after { background: linear-gradient(90deg, #04261bf5, #04261bd9 28%, transparent 46%), linear-gradient(transparent 82%, #04261bcc); }
+.flat.scene::after { display: none; }
+.hot { position: absolute; z-index: 1; inset: 0; overflow: hidden; }
 .spot, .lane { position: absolute; left: 0; top: 0; background: none; border: 0; padding: 0; border-radius: 10px; }
 .spot > span { opacity: 0; }
 .hot :focus-visible { outline-offset: -3px; }
@@ -76,13 +78,25 @@ button:disabled { cursor: default; }
 .flat .spot[data-tint=bad] { background: #f0476b; }
 
 /* Mapa */
-.home { background: var(--noite); display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); min-height: 100svh; align-items: center; }
-.intro { display: grid; gap: 20px; padding: clamp(20px, 4vw, 56px); padding-right: 0; position: relative; z-index: 1; }
+.home { position: relative; overflow: hidden; background: var(--noite); display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); min-height: 100svh; align-items: center; }
+.intro { display: grid; gap: 20px; padding: clamp(20px, 4vw, 56px); padding-right: 0; position: relative; z-index: 2; }
 .intro h1 { font-size: clamp(42px, 5.4vw, 80px); line-height: 1; letter-spacing: -.02em; }
 .intro p { font-size: 19px; max-width: 32ch; }
 .intro .note { font-size: 15px; margin-bottom: -12px; }
 .legend { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 0; }
-.map { height: 100svh; min-height: 460px; }
+.intro { pointer-events: none; }
+.intro a { pointer-events: auto; }
+.map { height: 100svh; min-height: 460px; pointer-events: none; }
+.home .stage3d { position: absolute; inset: 0; }
+/* Entrada: o texto acende-se enquanto a câmara voa. Os botões funcionam desde o início. */
+@media (prefers-reduced-motion: no-preference) {
+  .opening .intro > * { animation: ligar .9s cubic-bezier(.2, .7, .2, 1) backwards; }
+  .opening .intro > :nth-child(1) { animation-duration: 1.4s; animation-delay: .25s; }
+  .opening .intro > :nth-child(2) { animation-delay: .7s; }
+  .opening .intro > :nth-child(3) { animation-delay: .95s; }
+  .opening .intro > :nth-child(n + 4) { animation-delay: 1.6s; }
+}
+@keyframes ligar { from { opacity: 0; translate: 0 14px; } }
 
 /* Faixa de topo */
 .top { background: var(--fundo); display: flex; flex-wrap: wrap; gap: 0 24px; align-items: center; padding: 4px clamp(16px, 4vw, 48px); min-height: 56px; }
@@ -229,6 +243,7 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
 @media (max-width: 900px) {
   .home { grid-template-columns: minmax(0, 1fr); align-items: start; }
   .intro { padding: 24px 16px 0; }
+  .stage3d .scene::after { background: linear-gradient(#04261b, #04261bd9 34%, transparent 52%, transparent 92%, #04261bcc); }
   .map { height: 118vw; min-height: 0; max-height: 1000px; }
   .play { grid-template-columns: minmax(0, 1fr); }
 }
@@ -242,7 +257,6 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
   .items .cover svg { width: 100%; max-height: 150px; }
   .item-text { grid-column: 1 / -1; }
   .stage .view { height: 300px; margin-inline: -16px; border-radius: 0; }
-  .stage .view .scene canvas { mask-image: none; }
   .lane b, .lane .count { font-size: 14px; }
   .film-foot { flex-direction: column; align-items: start; gap: 8px; padding: 10px 12px 12px; }
   .film figcaption { min-height: 90px; }

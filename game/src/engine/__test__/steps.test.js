@@ -1,5 +1,5 @@
 import {
-  hanoiSteps, hanoiCallStacks, binarySearchSteps, partitionSteps, mergeSteps, countComparisons,
+  hanoiSteps, hanoiCallStacks, binarySearchSteps, partitionSteps, mergeSteps, countComparisons, raceFrames,
 } from '../steps';
 
 describe('motor de passos', () => {
@@ -47,6 +47,34 @@ describe('motor de passos', () => {
       const heads = { left: [...left], right: [...right] };
       const merged = picks.map((side) => heads[side].shift());
       expect([...merged, ...heads.left, ...heads.right]).toEqual(result);
+    });
+  });
+
+  it('sabe onde começa cada fusão', () => {
+    [6, 7, 8, 9].forEach((size) => {
+      const state = Array.from({ length: size }, (_, index) => (index * 5 + 3) % 11);
+      const merges = mergeSteps(state);
+      merges.forEach(({
+        left, right, result, start,
+      }) => {
+        expect(state.slice(start, start + result.length)).toEqual([...left, ...right]);
+        state.splice(start, result.length, ...result);
+      });
+      expect(state).toEqual([...state].sort((a, b) => a - b));
+    });
+  });
+
+  it('filma cada ordenação com um fotograma por comparação', () => {
+    const sorted = Array.from({ length: 12 }, (_, index) => index + 1);
+    const inputs = [sorted, [...sorted].reverse(), [5, 12, 1, 9, 3, 7, 11, 2, 8, 4, 10, 6]];
+    inputs.forEach((input) => {
+      const counts = countComparisons(input);
+      Object.keys(counts).forEach((name) => {
+        const frames = raceFrames(name, input);
+        expect(frames).toHaveLength(counts[name]);
+        expect(frames[frames.length - 1].array).toEqual(sorted);
+        frames.forEach(({ array }) => expect([...array].sort((a, b) => a - b)).toEqual(sorted));
+      });
     });
   });
 

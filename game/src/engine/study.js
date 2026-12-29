@@ -1,0 +1,92 @@
+/**
+ * Sistema de estudo: domínio por tema e revisão espaçada. São funções puras sobre
+ * state = { skills: { id: { seen, practiced, days, due } }, cards: { id: { step, due } }, exams: { id: pontos } }.
+ * Os dias são texto 'AAAA-MM-DD'.
+ */
+export const GAPS = [1, 3, 7, 14];
+export const MASTERY_DAYS = 2;
+export const STATUS_NAMES = {
+  novo: 'Por ver', visto: 'Visto', praticado: 'Praticado', dominado: 'Dominado',
+};
+
+export const emptyState = () => ({ skills: {}, cards: {}, exams: {} });
+
+export function dayText(date = new Date()) {
+  const two = (number) => String(number).padStart(2, '0');
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
+}
+
+export function addDays(day, amount) {
+  const [year, month, date] = day.split('-').map(Number);
+  return dayText(new Date(year, month - 1, date + amount));
+}
+
+const skillOf = (state, id) => state.skills[id] || {
+  seen: false, practiced: false, days: [], due: null,
+};
+
+export function statusOf(state, id) {
+  const { seen, practiced, days } = skillOf(state, id);
+  if (days.length >= MASTERY_DAYS) return 'dominado';
+  if (practiced || days.length) return 'praticado';
+  return seen ? 'visto' : 'novo';
+}
+
+export const daysWon = (state, id) => skillOf(state, id).days.length;
+
+const withSkill = (state, id, change) => ({
+  ...state, skills: { ...state.skills, [id]: { ...skillOf(state, id), ...change } },
+});
+
+export const markSeen = (state, id) => withSkill(state, id, { seen: true });
+export const markPracticed = (state, id) => withSkill(state, id, { seen: true, practiced: true });
+
+/** Tentativa sem pistas. Só conta um dia de cada vez; falhar volta a contar do zero. */
+export function markSolo(state, id, won, day) {
+  const { days } = skillOf(state, id);
+  let now = [];
+  if (won) now = days.includes(day) ? days : [...days, day];
+  const gap = won ? GAPS[Math.min(now.length, GAPS.length) - 1] : 1;
+  return withSkill(state, id, {
+    seen: true, practiced: true, days: now, due: addDays(day, gap),
+  });
+}
+
+/** Uma pergunta falhada entra na revisão. Sai depois de acertar em todos os intervalos. */
+export function markCard(state, id, right, day) {
+  const card = state.cards[id];
+  const cards = { ...state.cards };
+  if (!right) {
+    cards[id] = { step: 0, due: addDays(day, GAPS[0]) };
+  } else if (card && card.due <= day) {
+    const step = card.step + 1;
+    if (step >= GAPS.length) delete cards[id];
+    else cards[id] = { step, due: addDays(day, GAPS[step]) };
+  }
+  return { ...state, cards };
+}
+
+export const markExam = (state, id, points) => ({
+  ...state, exams: { ...state.exams, [id]: Math.max(points, state.exams[id] || 0) },
+});
+
+/** Revisão do dia: o que está em atraso há mais tempo, com perguntas e algoritmos misturados. */
+export function reviewQueue(state, day, { skills, cards }, limits = { skills: 2, cards: 4 }) {
+  const pick = (group, known, limit) => Object.entries(state[group])
+    .filter(([id, { due }]) => due && due <= day && known.includes(id))
+    .sort(([, a], [, b]) => (a.due < b.due ? -1 : Number(a.due > b.due)))
+    .slice(0, limit)
+    .map(([id]) => ({ kind: group, id }));
+  const algorithms = pick('skills', skills, limits.skills);
+  const questions = pick('cards', cards, limits.cards);
+  const queue = [];
+  while (algorithms.length || questions.length) {
+    queue.push(...questions.splice(0, 2), ...algorithms.splice(0, 1));
+  }
+  return queue;
+}
+
+export function nextReview(state) {
+  const dates = [...Object.values(state.skills), ...Object.values(state.cards)].map(({ due }) => due).filter(Boolean);
+  return dates.sort()[0] || null;
+}

@@ -45,11 +45,7 @@ export default function hanoiPuzzle({ id, title, discs }) {
         draw();
         if (poles.C.length === discs) {
           undo.disabled = true;
-          let earned = 1;
-          if (moves <= best * 1.5) earned = 2;
-          if (moves === best) earned = 3;
           api.finish({
-            stars: earned,
             text: moves === best
               ? `Fizeste ${moves} movimentos, o mínimo: 2${discs === 3 ? '³' : '⁵'} − 1.`
               : `Fizeste ${moves} movimentos. O mínimo é 2${discs === 3 ? '³' : '⁵'} − 1 = ${best}.`,

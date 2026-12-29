@@ -1,24 +1,42 @@
-/** Estrelas guardadas neste navegador. O jogo funciona mesmo sem armazenamento. */
-const KEY = 'proximo-passo:estrelas';
+import {
+  dayText, emptyState, markCard, markExam, markPracticed, markSeen, markSolo, statusOf,
+} from '../engine/study';
+
+/** Progresso guardado neste navegador. O jogo funciona mesmo sem armazenamento. */
+const KEY = 'proximo-passo:estudo';
 
 function load() {
   try {
-    return JSON.parse(localStorage.getItem(KEY)) || {};
+    return { ...emptyState(), ...JSON.parse(localStorage.getItem(KEY)) };
   } catch {
-    return {};
+    return emptyState();
   }
 }
 
-const saved = load();
+let state = load();
 
-export const starsOf = (id) => saved[id] || 0;
-
-export function saveStars(id, amount) {
-  if (amount <= starsOf(id)) return;
-  saved[id] = amount;
+function save(next) {
+  state = next;
   try {
-    localStorage.setItem(KEY, JSON.stringify(saved));
+    localStorage.setItem(KEY, JSON.stringify(state));
   } catch {
-    // Sem armazenamento, as estrelas duram só até fechar a página.
+    // Sem armazenamento, o progresso dura só até fechar a página.
   }
+}
+
+export const today = () => dayText();
+export const study = () => state;
+export const status = (id) => statusOf(state, id);
+export const saveSeen = (id) => save(markSeen(state, id));
+export const savePracticed = (id) => save(markPracticed(state, id));
+export const saveSolo = (id, won) => save(markSolo(state, id, won, today()));
+export const saveCard = (id, right) => save(markCard(state, id, right, today()));
+export const saveExam = (id, points) => save(markExam(state, id, points));
+
+/** Os exames usam os mesmos quatro estados: 35% é o mínimo do teste e 90% já é domínio. */
+export function examStatus(id) {
+  const points = state.exams[id];
+  if (points === undefined) return 'novo';
+  if (points >= 14.4) return 'dominado';
+  return points >= 5.6 ? 'praticado' : 'visto';
 }

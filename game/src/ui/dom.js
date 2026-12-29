@@ -1,3 +1,5 @@
+import { STATUS_NAMES } from '../engine/study';
+
 /** Cria um elemento: h('button', { class: 'x', onclick }, 'texto', outroElemento). */
 export function h(tag, props = {}, ...children) {
   const element = document.createElement(tag);
@@ -42,12 +44,5 @@ export function shake(element) {
   );
 }
 
-export const starsText = (count) => `${count} de 3 estrelas`;
-
-export function stars(count) {
-  return h(
-    'span',
-    { class: 'stars', role: 'img', 'aria-label': starsText(count) },
-    [1, 2, 3].map((n) => h('i', { class: n <= count ? 'on' : '' }, '★')),
-  );
-}
+/** Etiqueta com o estado de um nível: por ver, visto, praticado ou dominado. */
+export const badge = (status) => h('span', { class: `badge ${status}` }, STATUS_NAMES[status]);

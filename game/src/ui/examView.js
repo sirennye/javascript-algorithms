@@ -2,13 +2,9 @@ import bank from '../data/perguntas-aed.json';
 import {
   answerText, grade, isCorrect, pickQuestions,
 } from '../engine/exam';
-import { h, stars } from './dom';
-import { saveStars } from './progress';
-
-const HINTS = {
-  sequencia: 'Escreve os valores por ordem, separados por vírgulas.',
-  curta: 'Escreve um número ou uma expressão curta.',
-};
+import { h } from './dom';
+import { saveCard, saveExam } from './progress';
+import { answerField } from './question';
 
 /** Exame de um mundo, ou exame geral quando world é undefined. */
 export function examView(world) {
@@ -23,8 +19,9 @@ export function examView(world) {
   const results = () => {
     const marks = questions.map((question, index) => isCorrect(question, answers[index]));
     const correct = marks.filter(Boolean).length;
-    const { points, passed, stars: earned } = grade(correct, questions.length);
-    saveStars(id, earned);
+    const { points, passed } = grade(correct, questions.length);
+    saveExam(id, points);
+    questions.forEach((question, index) => saveCard(question.id, marks[index]));
     const again = h('button', { type: 'button', class: 'main' }, 'Fazer outro exame');
     again.addEventListener('click', () => {
       const fresh = examView(world);
@@ -36,8 +33,7 @@ export function examView(world) {
     main.replaceChildren(
       h('section', { class: 'result' }, [
         title,
-        stars(earned),
-        h('p', {}, `Acertaste ${correct} de ${questions.length}. ${passed ? 'Passaste o mínimo de 35%.' : 'O mínimo do teste é 35%. Revê as respostas em baixo e tenta outra vez.'}`),
+        h('p', {}, `Acertaste ${correct} de ${questions.length}. ${passed ? 'Passaste o mínimo de 35%.' : 'O mínimo do teste é 35%. Revê as respostas em baixo e tenta outra vez.'}${correct < questions.length ? ' As que falhaste voltam na revisão de amanhã.' : ''}`),
         h('div', { class: 'row' }, again, h('a', { class: 'plain', href: back }, 'Voltar')),
       ]),
       h('ol', { class: 'review' }, questions.map((question, index) => h('li', { class: marks[index] ? 'right' : 'wrong' }, [
@@ -57,16 +53,7 @@ export function examView(world) {
     const last = at === questions.length - 1;
     const title = h('h1', { tabindex: -1, class: 'enunciado' }, question.enunciado);
 
-    const field = question.tipo === 'escolha'
-      ? h('fieldset', {}, h('legend', { class: 'hidden' }, 'Opções'), question.opcoes.map((option, index) => h('label', { class: 'option' }, [
-        h('input', {
-          type: 'radio', name: 'resposta', id: `opcao-${index}`, checked: answers[at] === index, onchange: () => { answers[at] = index; },
-        }),
-        h('span', {}, option),
-      ])))
-      : h('label', { class: 'written' }, HINTS[question.tipo], h('input', {
-        type: 'text', id: 'resposta', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', value: answers[at], oninput: (event) => { answers[at] = event.target.value; },
-      }));
+    const field = answerField(question, answers[at], (value) => { answers[at] = value; });
 
     const blank = () => answers.filter((answer) => answer === '').length;
     const form = h('form', {}, [
@@ -100,7 +87,7 @@ export function examView(world) {
 
   ask();
   return [
-    h('header', { class: 'top' }, h('a', { href: back }, world ? `Voltar a ${world.name}` : 'Voltar ao painel'), h('span', { class: 'level-title' }, name)),
+    h('header', { class: 'top' }, h('a', { href: back }, world ? `Voltar a ${world.name}` : 'Voltar ao mapa'), h('span', { class: 'level-title' }, name)),
     main,
   ];
 }

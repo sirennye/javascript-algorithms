@@ -12,5 +12,9 @@ npm run game:lint
 
 - `src/engine/steps.js` corre os algoritmos de `../src` e grava os passos. As respostas certas vêm daí.
 - `src/engine/exam.js` sorteia e corrige as perguntas de `src/data/perguntas-aed.json`.
-- `src/levels/` tem um ficheiro por nível, com um método `start(api)`. A moldura comum está em `src/ui/levelView.js`.
-- `src/worlds.js` junta os níveis e os temas do exame em mundos. Para acrescentar um nível, cria o ficheiro e regista-o aqui.
+- `src/engine/study.js` é o sistema de estudo: domínio por tema e revisão espaçada. São funções puras, com testes.
+- `src/scene/board.js` é a memória em 3D (Three.js): células, blocos, ponteiros, chips e barras. Por cima de cada objeto há um botão HTML verdadeiro, para teclado e leitor de ecrã.
+- `src/ui/studyView.js` conduz as fases Ver, Prever, Sem pistas e Explicar. `src/ui/reviewView.js` é a revisão do dia.
+- `src/levels/partition.js`, `mergeSort.js` e `race.js` têm `play(ctx, input, { help })` e, se houver fase Ver, `demo(ctx, input)`. Os níveis de Recursão ainda usam a moldura 2D de `src/ui/levelView.js`.
+- `src/data/explicar.js` tem as perguntas da fase Explicar.
+- `src/worlds.js` junta os níveis e os temas do exame em mundos. Os níveis em `STUDY_LEVELS` entram na revisão do dia.

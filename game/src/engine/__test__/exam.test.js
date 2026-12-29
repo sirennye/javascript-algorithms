@@ -38,8 +38,8 @@ describe('modo exame', () => {
   });
 
   it('dá a nota em 16 valores', () => {
-    expect(grade(16, 16)).toEqual({ points: 16, passed: true, stars: 3 });
-    expect(grade(5, 16)).toEqual({ points: 5, passed: false, stars: 0 });
+    expect(grade(16, 16)).toEqual({ points: 16, passed: true });
+    expect(grade(5, 16)).toEqual({ points: 5, passed: false });
     expect(grade(6, 16).passed).toBe(true);
     expect(answerText({ tipo: 'curta' }, '')).toBe('Sem resposta');
   });

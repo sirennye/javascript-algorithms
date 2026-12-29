@@ -138,7 +138,18 @@ export function mergeSteps(array) {
   }
 
   new WatchedMergeSort().sort(array);
-  return merges;
+
+  // Onde começa cada fusão no array, pela mesma ordem em que o merge sort as faz.
+  const starts = [];
+  const visit = (start, length) => {
+    if (length < 2) return;
+    const half = Math.floor(length / 2);
+    visit(start, half);
+    visit(start + half, length - half);
+    starts.push(start);
+  };
+  visit(0, array.length);
+  return merges.map((merge, index) => ({ ...merge, start: starts[index] }));
 }
 
 const SORTERS = {
@@ -163,4 +174,65 @@ export function countComparisons(array) {
     }).sort(array);
     return [name, count];
   }));
+}
+
+/**
+ * Filme de uma ordenação: um fotograma por comparação, { array, hot }.
+ * As comparações vêm dos algoritmos de src/; hot são os dois valores comparados.
+ */
+export function raceFrames(name, input) {
+  const frames = [];
+  const state = [...input];
+  const add = (...hot) => frames.push({ array: [...state], hot });
+  const swap = (a, b) => { [state[a], state[b]] = [state[b], state[a]]; };
+
+  if (name === 'merge') {
+    mergeSteps(input).forEach(({
+      left, right, picks, result, start,
+    }) => {
+      const heads = { left: [...left], right: [...right] };
+      const output = [];
+      picks.forEach((side, index) => {
+        const hot = [heads.left[0], heads.right[0]];
+        output.push(heads[side].shift());
+        const now = index === picks.length - 1 ? result : [...output, ...heads.left, ...heads.right];
+        state.splice(start, now.length, ...now);
+        add(...hot);
+      });
+    });
+    return frames;
+  }
+
+  if (name === 'quick') {
+    // recursiveCall = true ordena este mesmo array, por isso cada fotograma vê o estado real.
+    new QuickSortInPlace({
+      compareCallback: (a, b) => {
+        add(a, b);
+        return a - b;
+      },
+    }).sort(state, 0, state.length - 1, true);
+    add();
+    // O fotograma mostra o array depois da comparação.
+    return frames.slice(0, -1).map(({ hot }, index) => ({ hot, array: frames[index + 1].array }));
+  }
+
+  let pass = 0;
+  let seen = 0;
+  new SORTERS[name]({
+    compareCallback: (a, b) => {
+      if (name === 'insertion') {
+        if (a < b) swap(state.indexOf(a), state.indexOf(b));
+      } else {
+        seen += 1;
+        if (seen === input.length - 1 - pass) {
+          swap(pass, state.indexOf(Math.min(a, b)));
+          pass += 1;
+          seen = 0;
+        }
+      }
+      add(a, b);
+      return a - b;
+    },
+  }).sort(input);
+  return frames;
 }

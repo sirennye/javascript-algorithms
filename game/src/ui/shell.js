@@ -1,0 +1,117 @@
+import { getBoard } from '../scene/board';
+import { codePanel } from './board';
+import { h } from './dom';
+
+/** Ecrã de jogo: pergunta, cena 3D, comentário, comandos e código. É o `ctx` que os níveis recebem. */
+export function shell({ title, back, backText }) {
+  const question = h('h1', { tabindex: -1 }, title);
+  const help = h('p', { class: 'help' });
+  const view = h('div', { class: 'view' });
+  const feedback = h('p', { class: 'feedback', role: 'status' });
+  const controls = h('div', { class: 'row controls' });
+  const extra = h('div', { class: 'extra' });
+  const side = h('div', { class: 'side' });
+  const phases = h('div', { class: 'phases' });
+  const errors = h('span', { class: 'errors' });
+  let code = null;
+  let paused = false;
+  let press = null;
+
+  const ctx = {
+    misses: 0,
+    board: null,
+    async open() {
+      ctx.board = await getBoard();
+      if (view.isConnected) ctx.board.mount(view);
+      return view.isConnected;
+    },
+    reset() {
+      ctx.misses = 0;
+      errors.textContent = '';
+      paused = false;
+      press = null;
+      view.hidden = false;
+      controls.replaceChildren();
+      extra.replaceChildren();
+      ctx.say('');
+      ctx.board.clear();
+    },
+    ask(text, more = '') {
+      question.textContent = text;
+      help.textContent = more;
+    },
+    say(text, kind = '') {
+      feedback.textContent = text;
+      feedback.className = `feedback ${kind}`;
+    },
+    hit: (text) => ctx.say(text, 'hit'),
+    miss(text) {
+      ctx.misses += 1;
+      errors.textContent = ctx.misses === 1 ? '1 erro' : `${ctx.misses} erros`;
+      ctx.say(text, 'miss');
+    },
+    /** Mostra o código ao lado da cena, ou esconde-o com null. */
+    code(source) {
+      code = source && codePanel(source.title, source.text);
+      side.replaceChildren(...(code ? [code.element] : []));
+    },
+    lines: (...numbers) => code && code.highlight(...numbers),
+    /** Batida da demonstração: espera, ou fica à espera de "Passo" quando está em pausa. */
+    async beat(ms) {
+      await ctx.board.wait(ms);
+      if (paused) await new Promise((resolve) => { press = resolve; });
+    },
+    player() {
+      const go = () => {
+        const resume = press;
+        press = null;
+        if (resume) resume();
+      };
+      const pause = h('button', { type: 'button', class: 'plain' }, 'Pausar');
+      const step = h('button', { type: 'button', class: 'plain', disabled: true }, 'Passo seguinte');
+      const speed = h('button', { type: 'button', class: 'plain', 'aria-pressed': 'false' }, 'Mais rápido');
+      pause.addEventListener('click', () => {
+        paused = !paused;
+        pause.textContent = paused ? 'Continuar' : 'Pausar';
+        step.disabled = !paused;
+        if (!paused) go();
+      });
+      step.addEventListener('click', go);
+      speed.addEventListener('click', () => {
+        const fast = ctx.board.speed === 1;
+        ctx.board.speed = fast ? 2 : 1;
+        speed.setAttribute('aria-pressed', String(fast));
+      });
+      controls.replaceChildren(pause, step, speed);
+    },
+    /** Botões no fim de uma fase. Resolve com o índice do escolhido. */
+    choose(...names) {
+      return new Promise((resolve) => {
+        const buttons = names.map((name, index) => h('button', {
+          type: 'button', class: index ? 'plain' : 'main', onclick: () => { controls.replaceChildren(); resolve(index); },
+        }, name));
+        controls.replaceChildren(...buttons);
+        buttons[0].focus({ preventScroll: true });
+      });
+    },
+    phases,
+    view,
+    extra,
+    controls,
+    focusTitle: () => question.focus({ preventScroll: true }),
+  };
+
+  const header = h(
+    'header',
+    { class: 'top' },
+    h('a', { href: back }, backText),
+    h('span', { class: 'level-title' }, title),
+    errors,
+  );
+  const main = h('main', { class: 'study' }, [
+    phases,
+    h('div', { class: 'ask' }, question, help),
+    h('div', { class: 'play' }, h('div', { class: 'stage' }, view, feedback, controls, extra), side),
+  ]);
+  return { nodes: [header, main], ctx };
+}

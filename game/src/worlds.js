@@ -5,13 +5,17 @@ import partition from './levels/partition';
 import mergeSort from './levels/mergeSort';
 import race from './levels/race';
 
+/** Níveis com as fases de estudo e cena 3D. São os que entram na revisão do dia. */
+export const STUDY_LEVELS = [partition, mergeSort, race];
+
 /** Os mundos seguem a ordem das aulas. Os que não têm níveis já têm exame. */
 export const WORLDS = [
   {
-    id: 1, name: 'Complexidade e correção', weeks: 'Semanas 1 e 3', themes: ['complexidade', 'correção'], levels: [],
+    id: 1, chip: 'Complexidade\ne correção', name: 'Complexidade e correção', weeks: 'Semanas 1 e 3', themes: ['complexidade', 'correção'], levels: [],
   },
   {
     id: 2,
+    chip: 'Recursão',
     name: 'Recursão',
     weeks: 'Semana 2',
     themes: ['recursão'],
@@ -23,28 +27,28 @@ export const WORLDS = [
     ],
   },
   {
-    id: 3, name: 'Ordenação', weeks: 'Semana 4', themes: ['ordenação'], levels: [partition, mergeSort, race],
+    id: 3, chip: 'Ordenação', name: 'Ordenação', weeks: 'Semana 4', themes: ['ordenação'], levels: STUDY_LEVELS,
   },
   {
-    id: 4, name: 'Listas ligadas', weeks: 'Semana 5', themes: ['listas'], levels: [],
+    id: 4, chip: 'Listas\nligadas', name: 'Listas ligadas', weeks: 'Semana 5', themes: ['listas'], levels: [],
   },
   {
-    id: 5, name: 'Pilhas e filas', weeks: 'Semana 8', themes: ['pilhas e filas'], levels: [],
+    id: 5, chip: 'Pilhas\ne filas', name: 'Pilhas e filas', weeks: 'Semana 8', themes: ['pilhas e filas'], levels: [],
   },
   {
-    id: 6, name: 'BST e AVL', weeks: 'Semanas 6 e 7', themes: ['BST', 'AVL'], levels: [],
+    id: 6, chip: 'BST e AVL', name: 'BST e AVL', weeks: 'Semanas 6 e 7', themes: ['BST', 'AVL'], levels: [],
   },
   {
-    id: 7, name: 'Heaps', weeks: 'Semana 8', themes: ['heaps'], levels: [],
+    id: 7, chip: 'Heaps', name: 'Heaps', weeks: 'Semana 8', themes: ['heaps'], levels: [],
   },
   {
-    id: 8, name: 'Dispersão', weeks: 'Semana 9', themes: ['dispersão', 'Java'], levels: [],
+    id: 8, chip: 'Dispersão', name: 'Dispersão', weeks: 'Semana 9', themes: ['dispersão', 'Java'], levels: [],
   },
   {
-    id: 9, name: 'Grafos', weeks: 'Semanas 10 e 11', themes: ['grafos', 'caminhos mais curtos'], levels: [],
+    id: 9, chip: 'Grafos', name: 'Grafos', weeks: 'Semanas 10 e 11', themes: ['grafos', 'caminhos mais curtos'], levels: [],
   },
   {
-    id: 10, name: 'Matrizes esparsas e compressão', weeks: 'Semana 12', themes: ['matrizes esparsas', 'compressão'], levels: [],
+    id: 10, chip: 'Matrizes e\ncompressão', name: 'Matrizes esparsas e compressão', weeks: 'Semana 12', themes: ['matrizes esparsas', 'compressão'], levels: [],
   },
 ];
 

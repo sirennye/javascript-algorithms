@@ -1,7 +1,7 @@
-import { h, stars } from './dom';
-import { saveStars, starsOf } from './progress';
+import { badge, h } from './dom';
+import { savePracticed, status } from './progress';
 
-/** Moldura comum a todos os níveis: pergunta, tabuleiro, comentário e estrelas. */
+/** Moldura dos níveis ainda sem cena 3D (mundo da Recursão): pergunta, tabuleiro e comentário. */
 export function levelView({ world, level }, again = false) {
   const question = h('h1', { tabindex: -1 });
   const help = h('p', { class: 'help' });
@@ -42,17 +42,8 @@ export function levelView({ world, level }, again = false) {
       bar.value = done;
       bar.hidden = false;
     },
-    finish({
-      stars: given, text, perfect = 0, good = 3,
-    }) {
-      let earned = given;
-      if (!earned) {
-        earned = 1;
-        if (misses <= good) earned = 2;
-        if (misses <= perfect) earned = 3;
-      }
-      const record = starsOf(level.id);
-      saveStars(level.id, earned);
+    finish({ text }) {
+      savePracticed(level.id);
 
       const following = world.levels[world.levels.indexOf(level) + 1];
       const nextLink = following
@@ -66,12 +57,11 @@ export function levelView({ world, level }, again = false) {
       });
       question.textContent = 'Nível completo';
       help.textContent = '';
-      end.replaceChildren(...[
-        stars(earned),
-        h('p', {}, text),
-        record > earned ? h('p', { class: 'note' }, `O teu melhor resultado continua a ser ${record} estrelas.`) : null,
+      end.replaceChildren(
+        badge(status(level.id)),
+        h('p', {}, misses ? `${text} Fizeste ${misses === 1 ? '1 erro' : `${misses} erros`}.` : `${text} Sem erros.`),
         h('div', { class: 'row' }, nextLink, repeat),
-      ].filter(Boolean));
+      );
       end.hidden = false;
       end.scrollIntoView({ block: 'nearest' });
       nextLink.focus({ preventScroll: true });

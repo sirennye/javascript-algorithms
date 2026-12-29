@@ -1,7 +1,6 @@
-import { cell, codePanel } from '../ui/board';
-import { h, moveSmoothly, shake } from '../ui/dom';
 import { shuffle } from '../engine/exam';
 import { partitionSteps } from '../engine/steps';
+import { PITCH, slotX } from '../scene/board';
 
 const CODE = `
 def partition(S, l, r):
@@ -23,130 +22,189 @@ function randomArray(size) {
   return [...values.filter((value) => value !== pivot), pivot];
 }
 
-export default {
-  id: 'partition',
-  title: 'O partition do quicksort',
-  summary: 'Faz as trocas do partition, com o pivô à direita, como nos slides.',
-  start(api, { again }) {
-    const rounds = again ? [randomArray(7), randomArray(8)] : [[7, 2, 9, 4, 3, 8, 5], [3, 8, 1, 6, 9, 2, 7, 5]];
-    const plans = rounds.map(partitionSteps);
-    const total = plans.reduce((sum, { moves }) => sum + moves.length, 0);
-    let round = 0;
-    let step = 0;
-    let done = 0;
-    let array = [...rounds[0]];
-    let lifted = null;
-
-    const code = codePanel('partition em Python', CODE);
-    const tiles = h('div', { class: 'array' });
-    const zones = h('p', { class: 'zones' });
-    const next = h('button', { type: 'button', class: 'main', hidden: true }, 'Próximo array');
-
-    const draw = () => {
-      const { pivot, moves } = plans[round];
-      const over = step === moves.length;
-      const scanned = step ? moves[step - 1].from : -1;
-      const pivotAt = array.indexOf(pivot);
-      tiles.replaceChildren(...array.map((value, index) => {
-        let state = '';
-        if (index < step && !over) state = 'low';
-        else if (index <= scanned && !over) state = 'high';
-        if (over) state = index < pivotAt ? 'low' : 'high';
-        if (value === pivot) state = 'pivot';
-        if (index === lifted) state += ' lifted';
-        const marks = [value === pivot && 'pivô', !over && step > 0 && index === step - 1 && 'i'].filter(Boolean);
-        return cell(value, {
-          index,
-          state,
-          mark: marks.join(' '),
-          disabled: over,
-          // eslint-disable-next-line no-use-before-define
-          onclick: () => choose(index),
-        });
-      }));
-      zones.replaceChildren(
-        h('span', { class: 'low' }, `já visto, ≤ ${pivot}`),
-        h('span', { class: 'high' }, `já visto, > ${pivot}`),
-      );
-    };
-
-    const ask = () => {
-      const { pivot } = plans[round];
-      if (lifted === null) {
-        api.ask('Que elemento muda de lugar a seguir?', `O j percorre o array da esquerda para a direita, à procura de valores ≤ ${pivot}. No fim, move-se o pivô.`);
-      } else {
-        api.ask(`Com que posição troca o ${array[lifted]}?`, 'Toca no destino. Se o elemento já está no sítio certo, toca nele outra vez.');
-      }
-    };
-
-    function choose(index) {
-      const { pivot, moves } = plans[round];
-      const { from, to } = moves[step];
-      const isPivotMove = from === array.length - 1;
-
-      if (lifted === null) {
-        if (index !== from) {
-          shake(tiles.children[index]);
-          if (index < step) api.miss(`O ${array[index]} já está na zona dos ≤ ${pivot}.`);
-          else if (array[index] > pivot) api.miss(`${array[index]} > ${pivot}, por isso o j passa à frente sem trocar.`);
-          else if (index === array.length - 1) api.miss('O pivô só se move no fim. Ainda há elementos ≤ pivô por ver.');
-          else api.miss(`${array[index]} ≤ ${pivot}, mas há outro mais à esquerda que o j encontra primeiro.`);
-          return;
-        }
-        lifted = index;
-        code.highlight(...(isPivotMove ? [8] : [5]));
-        api.say(isPivotMove ? 'Certo: o j chegou ao fim, falta o pivô.' : `Certo: ${array[index]} ≤ ${pivot}.`, 'hit');
-        draw();
-        ask();
-        tiles.children[index].querySelector('button').focus();
-        return;
-      }
-
-      if (index !== to) {
-        shake(tiles.children[index]);
-        api.miss(isPivotMove
-          ? `O pivô troca com S[i+1], a primeira posição da zona dos > ${pivot}.`
-          : `O i avança uma posição e a troca é com S[i], logo a seguir à zona dos ≤ ${pivot}.`);
-        return;
-      }
-
-      moveSmoothly(tiles, () => {
-        [array[from], array[to]] = [array[to], array[from]];
-        lifted = null;
-        step += 1;
-        draw();
+/** Monta o array na memória e devolve as ações que a demonstração e o jogador usam. */
+function setup({ board }, input, tints) {
+  const array = [...input];
+  const { length } = array;
+  const pivot = array[length - 1];
+  const x = (index) => slotX(index, length);
+  const box = { x: [x(0) - (tints ? 1.9 : 0.8), x(length - 1) + 0.8], y: [0, 3.4], z: [-0.7, tints ? 2.7 : 1.5] };
+  board.frame(box);
+  board.scenery(box, ['CPU', 'QUICKSORT']);
+  array.forEach((value, index) => {
+    board.cell(x(index), 0, `S[${index}]`);
+    board.trace([[x(index), -0.7], [x(index), -1.6]]);
+    board.block(value, value, { x: x(index) });
+  });
+  const label = () => array.forEach((value, index) => board.label(value, `${value}, posição ${index}${value === pivot ? ', pivô' : ''}`));
+  label();
+  if (tints) board.tint(pivot, 'pivot');
+  return {
+    array,
+    pivot,
+    label,
+    pointers(i, j) {
+      if (!tints) return;
+      board.pointer('j', x(j), { side: 1 });
+      board.pointer('i', i < 0 ? x(0) - PITCH * 0.8 : x(i), { color: '#ffd35c', side: -1 });
+    },
+    async swap(from, to) {
+      const [moving, other] = [array[from], array[to]];
+      [array[from], array[to]] = [other, moving];
+      await board.swap(moving, other);
+      label();
+    },
+    finish() {
+      const at = array.indexOf(pivot);
+      array.forEach((value, index) => {
+        if (value !== pivot) board.tint(value, index < at ? 'low' : 'high');
       });
-      done += 1;
-      code.highlight(...(isPivotMove ? [8, 9] : [6, 7]));
-      api.hit(from === to ? `Certo: troca consigo próprio e fica na posição ${to}.` : `Certo: S[${from}] e S[${to}] trocam.`);
-      api.progress(done, total);
+      board.tint(pivot, 'pivot');
+    },
+  };
+}
 
-      if (step < moves.length) {
-        ask();
-      } else if (round < rounds.length - 1) {
-        api.ask(`O pivô ${pivot} ficou na posição ${to}, que já é a final.`, `Resultado: [${array.join(', ')}]. À esquerda está o que é ≤ ${pivot}, à direita o que é maior.`);
-        next.hidden = false;
-        next.focus();
-      } else {
-        api.finish({ text: `Resultado: [${array.join(', ')}]. O quicksort repete isto dos dois lados do ${pivot}.` });
+async function demo(ctx, input) {
+  const { board } = ctx;
+  const memory = setup(ctx, input, true);
+  const { array, pivot } = memory;
+  const { moves } = partitionSteps(input);
+  let done = 0;
+  ctx.lines(2, 3);
+  ctx.say(`O pivô é o último elemento: x = ${pivot}. O i começa antes do array.`);
+  memory.pointers(-1, 0);
+  await ctx.beat(2200);
+  for (let j = 0; j < array.length - 1; j += 1) {
+    const value = array[j];
+    ctx.lines(4, 5);
+    ctx.say(`${value} ≤ ${pivot}?`);
+    memory.pointers(done - 1, j);
+    await ctx.beat(900);
+    if (moves[done].from === j) {
+      const { to } = moves[done];
+      ctx.lines(6, 7);
+      ctx.say(to === j ? `Sim: o i avança para ${to}, e o ${value} já lá está.` : `Sim: o i avança para ${to} e S[${to}] troca com S[${j}].`);
+      memory.pointers(to, j);
+      await memory.swap(j, to);
+      board.tint(value, 'low');
+      done += 1;
+      await ctx.beat(500);
+    } else {
+      ctx.say(`Não: ${value} > ${pivot}, o j segue.`);
+      board.tint(value, 'high');
+      await ctx.beat(800);
+    }
+  }
+  const last = moves[done];
+  ctx.lines(8, 9);
+  ctx.say(`O j chegou ao fim. O pivô troca com S[i+1], que é S[${last.to}].`);
+  await ctx.beat(1000);
+  await memory.swap(last.from, last.to);
+  memory.finish();
+  ctx.say(`À esquerda do ${pivot} está o que é ≤ ${pivot}. À direita, o que é maior.`);
+}
+
+async function play(ctx, input, { help }) {
+  const { board } = ctx;
+  const memory = setup(ctx, input, help > 1);
+  const { array, pivot } = memory;
+  const { moves } = partitionSteps(input);
+  const end = array.length - 1;
+  let j = 0;
+  ctx.say('');
+  memory.pointers(-1, 0);
+
+  /** Mostra o que a jogada errada faria ao array e volta atrás. */
+  const tryWrong = async (from, to, text) => {
+    const value = array[from];
+    const before = board.blocks.get(value).tint;
+    board.stopPicking();
+    ctx.miss(text);
+    board.tint(value, 'bad');
+    await memory.swap(from, to);
+    await board.wait(1100);
+    await memory.swap(to, from);
+    board.tint(value, before);
+  };
+
+  for (let step = 0; step < moves.length; step += 1) {
+    const { from, to } = moves[step];
+    const value = array[from];
+    const isPivot = from === end;
+
+    for (let found = false; !found;) {
+      ctx.ask('Que elemento muda de lugar a seguir?', help > 1 ? `O j anda da esquerda para a direita à procura de valores ≤ ${pivot}. No fim, move-se o pivô.` : `Partition com o pivô à direita, x = ${pivot}.`);
+      const picked = await board.pick();
+      const index = array.indexOf(picked);
+      found = index === from;
+      if (!found) {
+        if (index < step) {
+          ctx.miss(`O ${picked} já está na zona dos ≤ ${pivot}.`);
+          await board.shake(picked);
+        } else if (picked > pivot) {
+          await tryWrong(index, step, `Assim, o ${picked} entrava na zona dos ≤ ${pivot}. Como ${picked} > ${pivot}, o j passa sem trocar.`);
+        } else if (index === end) {
+          await tryWrong(index, step, 'Assim, o pivô saía do fim antes do tempo. Ainda há valores ≤ pivô que o j não viu.');
+        } else {
+          ctx.miss(`${picked} ≤ ${pivot}, mas o j encontra primeiro outro valor ≤ ${pivot}, mais à esquerda.`);
+          await board.shake(picked);
+        }
+        board.focus(picked);
       }
     }
 
-    next.addEventListener('click', () => {
-      next.hidden = true;
-      round += 1;
-      step = 0;
-      array = [...rounds[round]];
-      code.highlight();
-      api.say('');
-      ask();
-      draw();
-    });
+    board.stopPicking();
+    ctx.lines(...(isPivot ? [8] : [5]));
+    while (j < from) {
+      memory.pointers(step - 1, j);
+      if (help > 1) {
+        if (j >= step && array[j] > pivot) board.tint(array[j], 'high');
+        await board.wait(200);
+      }
+      j += 1;
+    }
+    memory.pointers(step - 1, from);
+    await board.move(value, { y: 0.7 }, { ms: 220 });
+    ctx.hit(isPivot ? 'Certo: o j chegou ao fim, falta o pivô.' : `Certo: ${value} ≤ ${pivot}.`);
 
-    ask();
-    api.board(tiles, h('div', { class: 'row' }, zones, next));
-    api.side(code.element);
-    api.progress(0, total);
-    draw();
-  },
+    for (let placed = false; !placed;) {
+      ctx.ask(`Com que posição troca o ${value}?`, help > 1 ? 'Toca no destino. Se já está no sítio certo, toca nele outra vez.' : 'Toca no destino.');
+      board.focus(value);
+      const target = array.indexOf(await board.pick());
+      placed = target === to;
+      if (!placed) {
+        const zone = isPivot ? 'O pivô troca com S[i+1], o primeiro dos maiores.' : 'O i só avança uma posição de cada vez.';
+        await tryWrong(from, target, target < to
+          ? `Assim, o ${array[target]} saía da zona dos ≤ ${pivot}, onde já estava bem. ${zone}`
+          : `Assim, S[${to}] ficava com o ${array[to]}, fora do sítio. ${zone}`);
+        await board.move(value, { y: 0.7 }, { ms: 200 });
+      }
+    }
+
+    board.stopPicking();
+    ctx.lines(...(isPivot ? [8, 9] : [6, 7]));
+    if (!isPivot) memory.pointers(to, from);
+    await memory.swap(from, to);
+    if (help > 1 && !isPivot) board.tint(value, 'low');
+    ctx.hit(from === to ? `Certo: o ${value} fica em S[${to}].` : `Certo: S[${from}] e S[${to}] trocaram.`);
+    j = from + 1;
+  }
+  memory.finish();
+  ctx.ask(`O ${pivot} ficou na sua posição final`, `Resultado: [${array.join(', ')}].`);
+}
+
+export default {
+  id: 'partition',
+  title: 'O partition do quicksort',
+  summary: 'Separa os valores à volta do pivô, com as trocas certas e pela ordem certa.',
+  watch: 'Vê como o partition separa os valores à volta do pivô',
+  lesson: 'O quicksort repete este partition de cada lado do pivô, até não sobrar nada por separar.',
+  code: { title: 'partition em Python', text: CODE },
+  guided: [
+    { help: 2, make: () => [7, 2, 9, 4, 3, 8, 5] },
+    { help: 1, make: () => randomArray(6) },
+  ],
+  solo: () => randomArray(8),
+  demo,
+  play,
 };

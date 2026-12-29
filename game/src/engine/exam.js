@@ -67,9 +67,5 @@ export function answerText(question, answer) {
 /** Nota na escala do teste: 16 valores, com mínimo de 35%. */
 export function grade(correct, total) {
   const ratio = total ? correct / total : 0;
-  let stars = 0;
-  if (ratio >= 0.35) stars = 1;
-  if (ratio >= 0.7) stars = 2;
-  if (ratio >= 0.9) stars = 3;
-  return { points: Math.round(ratio * 160) / 10, passed: ratio >= 0.35, stars };
+  return { points: Math.round(ratio * 160) / 10, passed: ratio >= 0.35 };
 }

@@ -1,87 +1,130 @@
 import './style.css';
-import { WORLDS, findLevel } from './worlds';
-import { h, stars, starsText } from './ui/dom';
-import { starsOf } from './ui/progress';
-import { tileSvg } from './ui/motifs';
+import { WORLDS, STUDY_LEVELS, findLevel } from './worlds';
+import { getBoard } from './scene/board';
+import { STATUS_NAMES } from './engine/study';
+import { badge, h } from './ui/dom';
+import { examStatus, status, study } from './ui/progress';
 import { levelView } from './ui/levelView';
 import { examView } from './ui/examView';
+import { studyView } from './ui/studyView';
+import { reviewView, todayQueue } from './ui/reviewView';
 
 const app = document.querySelector('#app');
 
-const goals = (world) => [...world.levels.map(({ id }) => id), `exame-${world.id}`];
-const painted = (world) => {
-  const ids = goals(world);
-  return ids.reduce((sum, id) => sum + starsOf(id), 0) / (ids.length * 3);
-};
+const statuses = (world) => [...world.levels.map(({ id }) => status(id)), examStatus(`exame-${world.id}`)];
 
 function homeView() {
-  const total = WORLDS.flatMap(goals).reduce((sum, id) => sum + starsOf(id), 0);
-  const max = WORLDS.flatMap(goals).length * 3;
+  const view = h('nav', { class: 'view map', 'aria-label': 'Temas do teste' });
+  const due = todayQueue().length;
+  const links = WORLDS.map((world) => {
+    const done = statuses(world);
+    const count = done.filter((item) => item === 'dominado').length;
+    return h('a', { class: 'spot chip', href: `#mundo-${world.id}`, 'aria-label': `${world.name}: ${count} de ${done.length} dominados` }, h('span', {}, world.name));
+  });
+
+  const build = (board) => {
+    const shape = view.clientWidth / view.clientHeight;
+    let columns = shape > 1.5 ? 4 : 3;
+    if (shape < 0.95) columns = 2;
+    const wide = columns > 2;
+    const [stepX, stepZ] = [4.1, wide ? 3 : 2.7];
+    const rows = Math.ceil(WORLDS.length / columns);
+    const place = (index) => {
+      const row = Math.floor(index / columns);
+      const inRow = Math.min(columns, WORLDS.length - row * columns);
+      return [((index % columns) - (inRow - 1) / 2) * stepX, (row - (rows - 1) / 2) * stepZ];
+    };
+    board.mount(view);
+    WORLDS.forEach((world, index) => {
+      const [x, z] = place(index);
+      board.chip({
+        x, z, width: 3.3, depth: 1.8, name: world.chip, size: 74, leds: statuses(world), link: links[index],
+      });
+      if (!index) return;
+      // Pistas de tema em tema, pela ordem das aulas. Ficam douradas quando o anterior está dominado.
+      const [px, pz] = place(index - 1);
+      const lit = statuses(WORLDS[index - 1]).every((item) => item === 'dominado');
+      const bend = z - 1.42;
+      [-0.3, 0, 0.3].forEach((off) => board.trace(pz === z
+        ? [[px + 1.6, z + off], [x - 1.6, z + off]]
+        : [[px + off, pz + 1], [px + off, bend + off / 3], [x + off, bend + off / 3], [x + off, z - 1]], lit ? '#ffd35c' : undefined));
+    });
+    const x = ((columns - 1) * stepX) / 2 + 1.75;
+    const z = ((rows - 1) * stepZ) / 2 + 1.1;
+    const box = { x: [-x, x], y: [0, 0.6], z: [-z, z] };
+    board.frame(box, wide ? 1.3 : 2.2);
+    board.scenery(box);
+  };
+  getBoard().then((board) => { if (view.isConnected) build(board); });
+
   return [h('main', { class: 'home' }, [
     h('div', { class: 'intro' }, [
       h('h1', { tabindex: -1 }, 'Próximo passo'),
-      h('p', {}, 'Treina para o teste de AED a executar os algoritmos à mão. Cada estrela pinta mais um pouco do painel.'),
-      h('div', { class: 'row' }, [
-        h('a', { class: 'main', href: '#mundo-2' }, 'Começar pela recursão'),
+      h('p', {}, 'Entra na memória do computador e executa tu os algoritmos do teste de AED.'),
+      h('div', { class: 'row' }, due ? [
+        h('a', { class: 'main', href: '#revisao' }, `Revisão do dia: ${due} para rever`),
+        h('a', { class: 'plain', href: '#mundo-3' }, 'Treinar Ordenação'),
+      ] : [
+        h('a', { class: 'main', href: '#mundo-3' }, 'Treinar Ordenação'),
         h('a', { class: 'plain', href: '#exame-geral' }, 'Fazer o exame geral'),
       ]),
-      h('p', { class: 'note' }, `${total} de ${max} estrelas no painel. Exame geral: ${starsText(starsOf('exame-geral'))}.`),
+      due ? h('a', { href: '#exame-geral' }, 'Fazer o exame geral') : null,
+      h('p', { class: 'note' }, 'Cada luz de um chip é um nível ou exame:'),
+      h('ul', { class: 'legend' }, Object.keys(STATUS_NAMES).map((key) => h('li', {}, badge(key)))),
     ]),
-    h('nav', { class: 'panel', 'aria-label': 'Mundos' }, WORLDS.map((world) => {
-      const link = h('a', { class: 'world', href: `#mundo-${world.id}` });
-      const amount = painted(world);
-      link.innerHTML = tileSvg(world.id, amount);
-      link.append(
-        h('span', { class: 'world-name' }, world.name),
-        h('span', { class: 'world-info' }, world.levels.length ? `${world.levels.length} níveis e exame` : 'Só exame'),
-      );
-      return link;
-    })),
+    view,
   ])];
 }
 
 function worldView(world) {
-  const tile = h('div', { class: 'world-tile' });
-  tile.innerHTML = tileSvg(world.id, painted(world));
-  const item = (href, title, summary, id) => h('li', {}, h(
+  const item = (href, title, summary, state, extra) => h('li', {}, h(
     'a',
     { href },
     h('span', { class: 'item-title' }, title),
-    stars(starsOf(id)),
+    badge(state),
     h('span', { class: 'item-text' }, summary),
+    extra ? h('span', { class: 'item-text note' }, extra) : null,
   ));
+  let about = 'Os níveis deste tema ainda não existem, mas já podes treinar com o exame.';
+  if (world.levels.length) about = 'Estes níveis ainda têm sempre pistas, por isso ficam em Praticado.';
+  if (world.levels.some((level) => STUDY_LEVELS.includes(level))) {
+    about = 'Um nível fica dominado quando o fazes sem pistas em dois dias diferentes.';
+  }
+  const examId = `exame-${world.id}`;
+  const best = study().exams[examId];
   return [
-    h('header', { class: 'top' }, h('a', { href: '#' }, 'Voltar ao painel')),
+    h('header', { class: 'top' }, h('a', { href: '#' }, 'Voltar ao mapa')),
     h('main', { class: 'world-page' }, [
-      tile,
-      h('div', {}, [
-        h('h1', { tabindex: -1 }, world.name),
-        h('p', { class: 'help' }, world.levels.length
-          ? `${world.weeks} das aulas.`
-          : `${world.weeks} das aulas. Os níveis deste mundo ainda não existem, mas já podes treinar com o exame.`),
-        h('ul', { class: 'items' }, [
-          ...world.levels.map((level) => item(`#nivel-${level.id}`, level.title, level.summary, level.id)),
-          item(`#exame-${world.id}`, 'Modo exame', 'Perguntas ao estilo das fichas PL. Vês as soluções no fim.', `exame-${world.id}`),
-        ]),
+      h('h1', { tabindex: -1 }, world.name),
+      h('p', { class: 'help' }, `${world.weeks} das aulas. ${about}`),
+      h('ul', { class: 'items' }, [
+        ...world.levels.map((level) => item(`#nivel-${level.id}`, level.title, level.summary, status(level.id))),
+        item(`#${examId}`, 'Modo exame', 'Perguntas ao estilo das fichas PL. Vês as soluções no fim.', examStatus(examId), best === undefined ? null : `Melhor nota: ${best.toLocaleString('pt-PT')} em 16 valores`),
       ]),
     ]),
   ];
 }
 
 function route() {
-  const [, kind, id] = window.location.hash.match(/^#(mundo|nivel|exame)-(.+)$/) || [];
+  const { hash } = window.location;
+  if (hash === '#revisao') return reviewView();
+  const [, kind, id] = hash.match(/^#(mundo|nivel|exame)-(.+)$/) || [];
   const world = WORLDS.find((item) => String(item.id) === id);
   if (kind === 'exame' && id === 'geral') return examView();
   if (kind === 'exame' && world) return examView(world);
   if (kind === 'mundo' && world) return worldView(world);
   const found = kind === 'nivel' && findLevel(id);
-  return found ? levelView(found) : homeView();
+  if (!found) return homeView();
+  return STUDY_LEVELS.includes(found.level) ? studyView(found) : levelView(found);
 }
 
-function show(moveFocus) {
+async function show(moveFocus) {
   app.replaceChildren(...route());
   window.scrollTo(0, 0);
   if (moveFocus) app.querySelector('h1').focus({ preventScroll: true });
+  // Ao sair de um nível, a cena para: nada continua a correr fora do ecrã.
+  const board = await getBoard();
+  if (!board.element.isConnected) board.clear();
 }
 
 window.addEventListener('hashchange', () => show(true));

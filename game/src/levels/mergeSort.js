@@ -1,7 +1,6 @@
-import { cell, codePanel } from '../ui/board';
-import { h, moveSmoothly, shake } from '../ui/dom';
 import { shuffle } from '../engine/exam';
 import { mergeSteps } from '../engine/steps';
+import { slotX } from '../scene/board';
 
 const CODE = `
 def merge(L, R):
@@ -14,108 +13,172 @@ def merge(L, R):
     return S + L[i:] + R[j:]
 `;
 
-export default {
-  id: 'merge-sort',
-  title: 'As fusões do merge sort',
-  summary: 'Junta as metades ordenadas, escolhendo sempre a cabeça que entra a seguir.',
-  start(api, { again }) {
-    const array = again ? shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 7) : [6, 2, 9, 4, 7, 1];
-    const merges = mergeSteps(array);
-    const total = merges.reduce((sum, { picks }) => sum + picks.length, 0);
-    let current = 0;
-    let done = 0;
-    let taken = { left: 0, right: 0 };
-    let output = [];
+const BACK = -2.1;
+const FRONT = 1.6;
+const GAP = 0.45;
 
-    const code = codePanel('merge em Python', CODE);
-    const area = h('div', { class: 'merge' });
-    const next = h('button', { type: 'button', class: 'main', hidden: true }, 'Próxima fusão');
-    const history = h('p', { class: 'note' }, `Array inicial: [${array.join(', ')}]`);
+const randomArray = (size) => shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, size);
 
-    const draw = () => {
-      const merge = merges[current];
-      const side = (name, title) => h('div', { class: 'half' }, [
-        h('p', {}, title),
-        h('div', { class: 'array' }, merge[name].slice(taken[name]).map((value, index) => cell(value, {
-          state: index ? 'waiting' : '',
-          disabled: !next.hidden,
-          label: `${value}, ${title}`,
-          // eslint-disable-next-line no-use-before-define
-          onclick: () => choose(name, index),
-        }))),
-      ]);
-      area.replaceChildren(
-        side('left', 'Metade esquerda, L'),
-        side('right', 'Metade direita, R'),
-        h('div', { class: 'half out-row' }, [
-          h('p', {}, 'Resultado, S'),
-          h('div', { class: 'array' }, output.map((value) => cell(value, { state: 'low', disabled: true }))),
-        ]),
-      );
-    };
-
-    const ask = () => {
-      const { left, right } = merges[current];
-      api.ask('Que elemento entra a seguir no resultado?', `Fusão ${current + 1} de ${merges.length}: [${left.join(', ')}] com [${right.join(', ')}]. Compara as duas cabeças.`);
-    };
-
-    function choose(side, index) {
-      const {
-        picks, left, right, result,
-      } = merges[current];
-      const headL = left[taken.left];
-      const headR = right[taken.right];
-      if (index || side !== picks[output.length]) {
-        shake(area);
-        api.miss(index
-          ? 'O merge só olha para as cabeças, o primeiro elemento de cada metade.'
-          : `A cabeça menor é ${Math.min(headL, headR)}, porque ${Math.min(headL, headR)} ≤ ${Math.max(headL, headR)}.`);
-        return;
-      }
-      const value = side === 'left' ? headL : headR;
-      done += 1;
-      code.highlight(...(side === 'left' ? [4, 5] : [6, 7]));
-      const finished = output.length + 1 === picks.length;
-      moveSmoothly(area, () => {
-        taken[side] += 1;
-        output.push(value);
-        if (finished) {
-          output = [...result];
-          taken = { left: left.length, right: right.length };
-          next.hidden = current === merges.length - 1;
-        }
-        draw();
+/** Array S à frente e, atrás, o espaço extra para onde sobem as metades L e R. */
+function setup({ board }, input) {
+  const { length } = input;
+  const x = (index) => slotX(index, length);
+  const box = { x: [x(0) - 1.1, x(length - 1) + 1.1], y: [0, 1.9], z: [BACK - 0.6, FRONT + 1.4] };
+  board.frame(box, 0.85);
+  board.scenery(box, ['CPU', 'MERGE SORT']);
+  input.forEach((value, index) => {
+    board.cell(x(index), FRONT, `S[${index}]`);
+    board.trace([[x(index), FRONT - 0.7], [x(index), BACK + 0.7]]);
+    board.block(value, value, { x: x(index), z: FRONT }, { rise: 0.12 });
+    board.label(value, `${value}, em S[${index}]`);
+  });
+  return {
+    x,
+    /** Copia as duas metades para fora do array. */
+    lift({ left, right, start }) {
+      const rise = (values, from, shift, name) => values.map((value, index) => {
+        board.tint(value, 'base');
+        board.label(value, `${value}, na metade ${name}`);
+        return board.move(value, { x: x(from + index) + shift, z: BACK }, { lift: 1.2 });
       });
-      api.progress(done, total);
-      if (!finished) {
-        api.hit(`Certo: entra o ${value}.`);
-        return;
+      return Promise.all([
+        ...rise(left, start, -GAP, 'L'), ...rise(right, start + left.length, GAP, 'R'),
+      ]);
+    },
+    drop(value, slot, options) {
+      board.label(value, `${value}, em S[${slot}]`);
+      return board.move(value, { x: x(slot), z: FRONT }, { lift: 1.4, ...options });
+    },
+  };
+}
+
+const list = (values) => `[${values.join(', ')}]`;
+
+async function demo(ctx, input) {
+  const { board } = ctx;
+  const memory = setup(ctx, input);
+  const merges = mergeSteps(input);
+  ctx.say('Primeiro divide ao meio, até sobrar um elemento em cada parte.');
+  await ctx.beat(1200);
+  // Afasta as partes, um nível de divisão de cada vez.
+  let parts = [[0, input.length]];
+  while (parts.some(([, size]) => size > 1)) {
+    parts = parts.flatMap(([start, size]) => {
+      const half = Math.floor(size / 2);
+      return size > 1 ? [[start, half], [start + half, size - half]] : [[start, size]];
+    });
+    const middle = (parts.length - 1) / 2;
+    await Promise.all(parts.flatMap(([start, size], part) => (
+      input.slice(start, start + size).map((value, offset) => {
+        const x = memory.x(start + offset) + (part - middle) * 0.12;
+        return board.move(value, { x }, { ms: 350 });
+      })
+    )));
+    await ctx.beat(450);
+  }
+
+  for (let index = 0; index < merges.length; index += 1) {
+    const merge = merges[index];
+    const {
+      left, right, picks, result, start,
+    } = merge;
+    const heads = { left: [...left], right: [...right] };
+    ctx.lines(2);
+    ctx.say(`Fusão ${index + 1}: ${list(left)} com ${list(right)}.`);
+    await memory.lift(merge);
+    await ctx.beat(500);
+    for (let slot = 0; slot < picks.length; slot += 1) {
+      const small = Math.min(heads.left[0], heads.right[0]);
+      ctx.lines(...(picks[slot] === 'left' ? [4, 5] : [6, 7]));
+      ctx.say(`Cabeças ${heads.left[0]} e ${heads.right[0]}: entra o ${small}.`);
+      await ctx.beat(350);
+      heads[picks[slot]].shift();
+      await memory.drop(small, start + slot);
+      board.tint(small, 'low');
+    }
+    ctx.lines(8);
+    ctx.say(`Uma metade acabou. O resto entra sem comparar: ${list([...heads.left, ...heads.right])}.`);
+    await Promise.all(result.slice(picks.length).map((value, offset) => {
+      board.tint(value, 'low');
+      return memory.drop(value, start + picks.length + offset);
+    }));
+    await ctx.beat(450);
+  }
+  ctx.say('Ordenado. As metades foram copiadas para fora do array: é a memória extra, O(n).');
+}
+
+async function play(ctx, input, { help }) {
+  const { board } = ctx;
+  const memory = setup(ctx, input);
+  const merges = mergeSteps(input);
+
+  for (let index = 0; index < merges.length; index += 1) {
+    const merge = merges[index];
+    const {
+      left, right, picks, result, start,
+    } = merge;
+    const heads = { left: [...left], right: [...right] };
+    ctx.ask('Que elemento entra a seguir em S?', `Fusão ${index + 1} de ${merges.length}: L = ${list(left)}, R = ${list(right)}.${help > 1 ? ' Compara as duas cabeças e toca na menor.' : ''}`);
+    ctx.lines(2);
+    await memory.lift(merge);
+
+    for (let slot = 0; slot < picks.length;) {
+      const small = Math.min(heads.left[0], heads.right[0]);
+      const large = Math.max(heads.left[0], heads.right[0]);
+      if (help > 1) {
+        board.tint(small, 'pivot');
+        board.tint(large, 'pivot');
       }
-      code.highlight(8);
-      api.hit(`Certo: entra o ${value}. Uma metade acabou, por isso o resto da outra é copiado sem comparar.`);
-      history.textContent = `Última fusão: [${result.join(', ')}]`;
-      if (current === merges.length - 1) {
-        api.finish({ text: `[${array.join(', ')}] ficou [${result.join(', ')}]. São log n níveis de fusões, e cada nível custa O(n).` });
+      const picked = await board.pick([...heads.left, ...heads.right]);
+      board.stopPicking();
+      if (picked === small) {
+        ctx.lines(...(picks[slot] === 'left' ? [4, 5] : [6, 7]));
+        ctx.hit(`Certo: ${small} ≤ ${large}, entra o ${small}.`);
+        heads[picks[slot]].shift();
+        await memory.drop(small, start + slot, { ms: 380 });
+        board.tint(small, help ? 'low' : 'base');
+        slot += 1;
+      } else if (picked === large) {
+        const { x: home } = board.blocks.get(large).group.position;
+        const before = board.blocks.get(large).tint;
+        ctx.miss(`Assim, o ${large} ficava antes do ${small} e S deixava de estar ordenado. Entra a cabeça menor.`);
+        board.tint(large, 'bad');
+        await memory.drop(large, start + slot);
+        await board.wait(1000);
+        await board.move(large, { x: home, z: BACK }, { lift: 1.2 });
+        board.tint(large, before);
+        board.label(large, `${large}, na metade ${heads.left[0] === large ? 'L' : 'R'}`);
       } else {
-        next.focus();
+        ctx.miss(`O ${picked} ainda tem outro à frente. O merge só compara as cabeças, o primeiro elemento de cada metade.`);
+        await board.shake(picked);
       }
     }
 
-    next.addEventListener('click', () => {
-      next.hidden = true;
-      current += 1;
-      taken = { left: 0, right: 0 };
-      output = [];
-      code.highlight();
-      api.say('');
-      ask();
-      draw();
-    });
+    const rest = result.slice(picks.length);
+    ctx.lines(8);
+    ctx.say(`Uma metade acabou, por isso ${rest.length === 1 ? `o ${rest[0]} entra` : `${list(rest)} entram`} sem comparar.`, 'hit');
+    await Promise.all(rest.map((value, offset) => {
+      board.tint(value, help ? 'low' : 'base');
+      return memory.drop(value, start + picks.length + offset);
+    }));
+    await board.wait(500);
+  }
+  input.forEach((value) => board.tint(value, 'low'));
+  ctx.ask('Array ordenado', `Fizeste ${merges.length} fusões. O resultado é ${list(merges[merges.length - 1].result)}.`);
+}
 
-    ask();
-    api.board(area, h('div', { class: 'row' }, history, next));
-    api.side(code.element);
-    api.progress(0, total);
-    draw();
-  },
+export default {
+  id: 'merge-sort',
+  title: 'As fusões do merge sort',
+  summary: 'Junta metades já ordenadas, escolhendo sempre a cabeça que entra a seguir.',
+  watch: 'Vê como o merge sort divide e volta a juntar',
+  lesson: 'São cerca de log n níveis de fusões e cada nível custa O(n), seja qual for o array.',
+  code: { title: 'merge em Python', text: CODE },
+  guided: [
+    { help: 2, make: () => [6, 2, 9, 4, 7, 1] },
+    { help: 1, make: () => randomArray(5) },
+  ],
+  solo: () => randomArray(7),
+  demo,
+  play,
 };

@@ -1,6 +1,5 @@
 import { shuffle } from '../engine/exam';
 import { mergeSteps } from '../engine/steps';
-import { slotX } from '../scene/board';
 
 const CODE = `
 def merge(L, R):
@@ -22,14 +21,15 @@ const randomArray = (size) => shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, size
 /** Array S à frente e, atrás, o espaço extra para onde sobem as metades L e R. */
 function setup({ board }, input) {
   const { length } = input;
-  const x = (index) => slotX(index, length);
-  const box = { x: [x(0) - 1.1, x(length - 1) + 1.1], y: [0, 1.9], z: [BACK - 0.6, FRONT + 1.4] };
+  const { narrow } = board;
+  const x = (index) => board.slotX(index, length);
+  const box = { x: [x(0) - 1.1, x(length - 1) + 1.1], y: [0, narrow ? 2.6 : 1.9], z: [BACK - 0.6, FRONT + 1.4] };
   board.frame(box, 0.85);
   board.scenery(box, ['CPU', 'MERGE SORT']);
   input.forEach((value, index) => {
-    board.cell(x(index), FRONT, `S[${index}]`);
+    board.cell(x(index), FRONT, narrow ? index : `S[${index}]`);
     board.trace([[x(index), FRONT - 0.7], [x(index), BACK + 0.7]]);
-    board.block(value, value, { x: x(index), z: FRONT }, { rise: 0.12 });
+    board.block(value, value, { x: x(index), z: FRONT }, { rise: narrow ? 0.22 : 0.12 });
     board.label(value, `${value}, em S[${index}]`);
   });
   return {

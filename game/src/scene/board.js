@@ -8,16 +8,11 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { h } from '../ui/dom';
 
-/** Distância entre células vizinhas da memória. */
-export const PITCH = 1.5;
-/** x da célula `index` numa fila de `length` células centrada no zero. */
-export const slotX = (index, length) => (index - (length - 1) / 2) * PITCH;
-
 const TINTS = {
   base: '#dff7ec', low: '#6fdcae', high: '#ff9d7a', pivot: '#ffd35c', bad: '#f0476b', wait: '#8fc4ae',
 };
 const LEDS = {
-  novo: '#5d6d67', visto: '#dff7ec', praticado: '#6fdcae', dominado: '#ffd35c',
+  novo: '#7d8c86', visto: '#dff7ec', praticado: '#6fdcae', dominado: '#ffd35c',
 };
 const GOLD = { color: '#f0b94a', metalness: 0.9, roughness: 0.3 };
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -129,6 +124,22 @@ class Board {
     parent.prepend(this.element);
   }
 
+  /** Ecrã estreito: as peças ficam mais juntas para se verem maiores. */
+  get narrow() {
+    const { clientWidth } = this.element;
+    return clientWidth > 0 && clientWidth < 600;
+  }
+
+  /** Distância entre células vizinhas da memória. */
+  get pitch() {
+    return this.narrow ? 1.12 : 1.5;
+  }
+
+  /** x da célula `index` numa fila de `length` células centrada no zero. */
+  slotX(index, length) {
+    return (index - (length - 1) / 2) * this.pitch;
+  }
+
   clear() {
     this.tweens = [];
     this.speed = 1;
@@ -231,34 +242,38 @@ class Board {
     return this.tween(ms, () => {});
   }
 
-  /** Põe um elemento da página por cima da caixa com estes cantos [x, y, z]. */
-  spot(element, corners) {
+  /** Põe um elemento da página por cima da caixa com estes cantos [x, y, z], com pelo menos `least` px. */
+  spot(element, corners, least = 0) {
     this.layer.append(element);
-    this.spots.push({ element, corners });
+    this.spots.push({ element, corners, least });
     this.draw();
   }
 
   placeSpots() {
     const { clientWidth: width, clientHeight: height } = this.element;
-    this.spots.forEach(({ element, corners }) => {
+    this.spots.forEach(({ element, corners, least = 0 }) => {
       const points = corners().map((point) => new Vector3(...point).project(this.camera));
       const xs = points.map(({ x }) => ((x + 1) / 2) * width);
       const ys = points.map(({ y }) => ((1 - y) / 2) * height);
       const left = Math.min(...xs);
       const top = Math.min(...ys);
-      element.style.translate = `${left}px ${top}px`;
-      element.style.width = `${Math.max(...xs) - left}px`;
-      element.style.height = `${Math.max(...ys) - top}px`;
+      const wide = Math.max(...xs) - left;
+      const tall = Math.max(...ys) - top;
+      const [padX, padY] = [Math.max(0, least - wide) / 2, Math.max(0, least - tall) / 2];
+      element.style.translate = `${left - padX}px ${top - padY}px`;
+      element.style.width = `${wide + padX * 2}px`;
+      element.style.height = `${tall + padY * 2}px`;
     });
   }
 
   /** Célula dourada com o seu endereço. */
   cell(x, z, address) {
-    const pad = rounded(1.3, 0.1, 1.3, solid(GOLD.color, GOLD), 0.04);
+    const { narrow, pitch } = this;
+    const pad = rounded(pitch * 0.87, 0.1, 1.3, solid(GOLD.color, GOLD), 0.04);
     pad.position.set(x, 0.05, z);
     this.world.add(pad);
     if (address === undefined) return;
-    const text = onFloor(sticker(textTexture(address, { size: 92, height: 128 }), 1.3, 0.65));
+    const text = onFloor(sticker(textTexture(address, { size: narrow ? 120 : 92, height: 128 }), 1.3, 0.65));
     text.position.set(x, 0.03, z + 1.02);
     this.world.add(text);
   }
@@ -294,6 +309,7 @@ class Board {
       via(cut + 2.4, z + drop);
       via(cut + 4.2, z - drop);
     }
+    if (this.narrow) return;
     [left - 1.6, right + 1.6].forEach((x, side) => {
       const out = side ? 1 : -1;
       [0, 1, 2].forEach((item) => {
@@ -378,6 +394,7 @@ class Board {
     this.world.add(group);
     const button = h('button', { type: 'button', class: 'spot', 'data-value': value }, h('span', {}, String(value)));
     button.disabled = true;
+    const reach = Math.min(0.72, this.pitch / 2);
     const block = {
       id, value, height, group, material, button, tint,
     };
@@ -396,8 +413,21 @@ class Board {
     this.blocks.set(id, block);
     this.spot(button, () => {
       const { x: px, y: py, z: pz } = group.position;
-      return [-0.72, 0.72].flatMap((dx) => [0, height + 0.1].map((dy) => [px + dx, py + dy, pz + 0.5]));
-    });
+      return [-reach, reach].flatMap((dx) => [0, height + 0.1].map((dy) => [px + dx, py + dy, pz + 0.5]));
+    }, 44);
+  }
+
+  /** Sinal gravado na base de um bloco, para o grupo não depender só da cor. */
+  sign(id, text) {
+    const { group, button, mark } = this.blocks.get(id);
+    if (mark) return;
+    const plate = sticker(textTexture(text, { color: '#04261b', size: 230 }), 0.62, 0.62);
+    plate.renderOrder = 1;
+    plate.position.set(0, 0.42, 0.52);
+    group.add(plate);
+    button.dataset.sign = text;
+    this.blocks.get(id).mark = plate;
+    this.draw();
   }
 
   /** Tira um bloco da cena. */
@@ -553,7 +583,7 @@ class Board {
     if (!beam) {
       beam = new Group();
       const light = new Mesh(
-        new CylinderGeometry(0.62, 0.7, 4.4, 32, 1, true),
+        new CylinderGeometry(this.pitch * 0.41, this.pitch * 0.46, 4.4, 32, 1, true),
         new MeshBasicMaterial({
           color, transparent: true, opacity: 0.2, side: DoubleSide, depthWrite: false,
         }),

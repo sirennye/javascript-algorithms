@@ -1,6 +1,5 @@
 import { shuffle } from '../engine/exam';
 import { partitionSteps } from '../engine/steps';
-import { PITCH, slotX } from '../scene/board';
 
 const CODE = `
 def partition(S, l, r):
@@ -27,26 +26,35 @@ function setup({ board }, input, tints) {
   const array = [...input];
   const { length } = array;
   const pivot = array[length - 1];
-  const x = (index) => slotX(index, length);
-  const box = { x: [x(0) - (tints ? 1.9 : 0.8), x(length - 1) + 0.8], y: [0, 3.4], z: [-0.7, tints ? 2.7 : 1.5] };
+  const { narrow } = board;
+  const x = (index) => board.slotX(index, length);
+  // No telemóvel sobra altura: os blocos ficam mais altos, na mesma proporção entre si.
+  const size = (value) => (narrow ? 1.05 + value * 0.34 : 0.95 + value * 0.2);
+  const left = tints ? board.pitch * 1.3 : 0.6;
+  const box = { x: [x(0) - left, x(length - 1) + 0.6], y: [0, narrow ? 4.2 : 3], z: [-0.7, tints ? 2.7 : 1.5] };
   board.frame(box);
   board.scenery(box, ['CPU', 'QUICKSORT']);
   array.forEach((value, index) => {
-    board.cell(x(index), 0, `S[${index}]`);
+    board.cell(x(index), 0, narrow ? index : `S[${index}]`);
     board.trace([[x(index), -0.7], [x(index), -1.6]]);
-    board.block(value, value, { x: x(index) });
+    board.block(value, value, { x: x(index) }, { height: size(value) });
   });
   const label = () => array.forEach((value, index) => board.label(value, `${value}, posição ${index}${value === pivot ? ', pivô' : ''}`));
   label();
   if (tints) board.tint(pivot, 'pivot');
+  const mark = (value) => {
+    board.tint(value, value < pivot ? 'low' : 'high');
+    board.sign(value, value < pivot ? '≤' : '>');
+  };
   return {
+    mark,
     array,
     pivot,
     label,
     pointers(i, j) {
       if (!tints) return;
       board.pointer('j', x(j), { side: 1 });
-      board.pointer('i', i < 0 ? x(0) - PITCH * 0.8 : x(i), { color: '#ffd35c', side: -1 });
+      board.pointer('i', i < 0 ? x(0) - board.pitch * 0.85 : x(i), { color: '#ffd35c', side: -1 });
     },
     async swap(from, to) {
       const [moving, other] = [array[from], array[to]];
@@ -55,17 +63,13 @@ function setup({ board }, input, tints) {
       label();
     },
     finish() {
-      const at = array.indexOf(pivot);
-      array.forEach((value, index) => {
-        if (value !== pivot) board.tint(value, index < at ? 'low' : 'high');
-      });
+      array.filter((value) => value !== pivot).forEach(mark);
       board.tint(pivot, 'pivot');
     },
   };
 }
 
 async function demo(ctx, input) {
-  const { board } = ctx;
   const memory = setup(ctx, input, true);
   const { array, pivot } = memory;
   const { moves } = partitionSteps(input);
@@ -86,12 +90,12 @@ async function demo(ctx, input) {
       ctx.say(to === j ? `Sim: o i avança para ${to}, e o ${value} já lá está.` : `Sim: o i avança para ${to} e S[${to}] troca com S[${j}].`);
       memory.pointers(to, j);
       await memory.swap(j, to);
-      board.tint(value, 'low');
+      memory.mark(value);
       done += 1;
       await ctx.beat(500);
     } else {
       ctx.say(`Não: ${value} > ${pivot}, o j segue.`);
-      board.tint(value, 'high');
+      memory.mark(value);
       await ctx.beat(800);
     }
   }
@@ -158,7 +162,7 @@ async function play(ctx, input, { help }) {
     while (j < from) {
       memory.pointers(step - 1, j);
       if (help > 1) {
-        if (j >= step && array[j] > pivot) board.tint(array[j], 'high');
+        if (j >= step && array[j] > pivot) memory.mark(array[j]);
         await board.wait(200);
       }
       j += 1;
@@ -185,7 +189,7 @@ async function play(ctx, input, { help }) {
     ctx.lines(...(isPivot ? [8, 9] : [6, 7]));
     if (!isPivot) memory.pointers(to, from);
     await memory.swap(from, to);
-    if (help > 1 && !isPivot) board.tint(value, 'low');
+    if (help > 1 && !isPivot) memory.mark(value);
     ctx.hit(from === to ? `Certo: o ${value} fica em S[${to}].` : `Certo: S[${from}] e S[${to}] trocaram.`);
     j = from + 1;
   }

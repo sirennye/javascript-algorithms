@@ -3,6 +3,8 @@ import { WORLDS, STUDY_LEVELS, findLevel } from './worlds';
 import { getBoard } from './scene/board';
 import { STATUS_NAMES } from './engine/study';
 import { badge, h } from './ui/dom';
+import { filmPlayer } from './anim/player';
+import { coverOf } from './anim/scenes/covers';
 import { examStatus, status, study } from './ui/progress';
 import { levelView } from './ui/levelView';
 import { examView } from './ui/examView';
@@ -77,14 +79,21 @@ function homeView() {
 }
 
 function worldView(world) {
-  const item = (href, title, summary, state, extra) => h('li', {}, h(
-    'a',
-    { href },
-    h('span', { class: 'item-title' }, title),
-    badge(state),
-    h('span', { class: 'item-text' }, summary),
-    extra ? h('span', { class: 'item-text note' }, extra) : null,
-  ));
+  const item = (href, title, summary, state, cover, extra) => {
+    // O desenho anima ao aparecer e outra vez ao passar o rato ou chegar com o teclado.
+    const player = filmPlayer(coverOf(cover), { cover: true });
+    player.play('solve');
+    const replay = () => player.play('solve');
+    return h('li', {}, h(
+      'a',
+      { href, onpointerenter: replay, onfocus: replay },
+      player.element,
+      h('span', { class: 'item-title' }, title),
+      badge(state),
+      h('span', { class: 'item-text' }, summary),
+      extra ? h('span', { class: 'item-text note' }, extra) : null,
+    ));
+  };
   let about = 'Os níveis deste tema ainda não existem, mas já podes treinar com o exame.';
   if (world.levels.length) about = 'Estes níveis ainda têm sempre pistas, por isso ficam em Praticado.';
   if (world.levels.some((level) => STUDY_LEVELS.includes(level))) {
@@ -98,8 +107,8 @@ function worldView(world) {
       h('h1', { tabindex: -1 }, world.name),
       h('p', { class: 'help' }, `${world.weeks} das aulas. ${about}`),
       h('ul', { class: 'items' }, [
-        ...world.levels.map((level) => item(`#nivel-${level.id}`, level.title, level.summary, status(level.id))),
-        item(`#${examId}`, 'Modo exame', 'Perguntas ao estilo das fichas PL. Vês as soluções no fim.', examStatus(examId), best === undefined ? null : `Melhor nota: ${best.toLocaleString('pt-PT')} em 16 valores`),
+        ...world.levels.map((level) => item(`#nivel-${level.id}`, level.title, level.summary, status(level.id), level.id)),
+        item(`#${examId}`, 'Modo exame', 'Perguntas ao estilo das fichas PL. Vês as soluções no fim.', examStatus(examId), world.levels.length ? 'exame' : examId, best === undefined ? null : `Melhor nota: ${best.toLocaleString('pt-PT')} em 16 valores`),
       ]),
     ]),
   ];

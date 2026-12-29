@@ -99,14 +99,16 @@ function tick(now) {
 /**
  * Leitor de um filme. play('ask') repete a cena da pergunta; play('solve') mostra a solução uma vez.
  * Só anima enquanto está à vista. Quem prefere menos movimento vê o último plano e avança à mão.
+ * Uma capa mostra só o desenho, recortado ao meio, sem legenda nem botão.
  */
-export function filmPlayer(film) {
-  const picture = svg('svg', { viewBox: `0 0 ${WIDTH} ${film.height}`, 'aria-hidden': 'true', 'text-anchor': 'middle' });
+export function filmPlayer(film, { cover = false } = {}) {
+  const [left, width] = cover ? [WIDTH / 4, WIDTH / 2] : [0, WIDTH];
+  const picture = svg('svg', { viewBox: `${left} 0 ${width} ${film.height}`, 'aria-hidden': 'true', 'text-anchor': 'middle' });
   const [links, pieces] = [svg('g'), svg('g')];
   picture.append(links, pieces);
   const caption = h('figcaption');
   const button = h('button', { type: 'button', class: 'film-button' });
-  const element = h('figure', { class: 'film' }, picture, h('div', { class: 'film-foot' }, caption, button));
+  const element = h('figure', { class: cover ? 'film cover' : 'film' }, picture, cover ? null : h('div', { class: 'film-foot' }, caption, button));
 
   const live = new Map();
   let shots = film.ask;

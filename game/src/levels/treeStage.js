@@ -1,8 +1,6 @@
 import { gaps, layout } from '../engine/tree';
 import { shuffle } from '../engine/exam';
 
-const PITCH = 1.2;
-const STEP = 1.4;
 export const slotId = (rank) => `lugar-${rank}`;
 
 /** Chaves de dois algarismos, sem vizinhas demasiado próximas, para se lerem bem. */
@@ -19,6 +17,7 @@ export function draw(make, good) {
 /** Árvore de pé sobre a placa: a raiz em cima e um andar por nível. */
 export function treeStage(ctx, { size, levels }) {
   const { board } = ctx;
+  const [PITCH, STEP] = board.narrow ? [1.06, size > 5 ? 1.6 : 1.2] : [1.2, 1.4];
   const half = (size / 2) * PITCH + 0.3;
   const box = { x: [-half, half], y: [0, levels * STEP + 1.7], z: [-0.6, 0.8] };
   board.frame(box, 0.2);

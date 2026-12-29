@@ -25,7 +25,7 @@ function setup({ board }, input) {
   const x = (index) => board.slotX(index, length);
   const box = { x: [x(0) - 1.1, x(length - 1) + 1.1], y: [0, narrow ? 2.6 : 1.9], z: [BACK - 0.6, FRONT + 1.4] };
   board.frame(box, 0.85);
-  board.scenery(box, ['CPU', 'MERGE SORT']);
+  board.scenery(box);
   input.forEach((value, index) => {
     board.cell(x(index), FRONT, narrow ? index : `S[${index}]`);
     board.trace([[x(index), FRONT - 0.7], [x(index), BACK + 0.7]]);

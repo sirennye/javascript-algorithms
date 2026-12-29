@@ -33,7 +33,7 @@ function setup({ board }, input, tints) {
   const left = tints ? board.pitch * 1.3 : 0.6;
   const box = { x: [x(0) - left, x(length - 1) + 0.6], y: [0, narrow ? 4.2 : 3], z: [-0.7, tints ? 2.7 : 1.5] };
   board.frame(box);
-  board.scenery(box, ['CPU', 'QUICKSORT']);
+  board.scenery(box);
   array.forEach((value, index) => {
     board.cell(x(index), 0, narrow ? index : `S[${index}]`);
     board.trace([[x(index), -0.7], [x(index), -1.6]]);

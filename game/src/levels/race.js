@@ -49,7 +49,7 @@ async function play(ctx, races) {
     const [back, front, depth] = narrow ? [-4, 4.6, 3] : [-3, 2.2, 2.1];
     const box = { x: [-6.7, 6.7], y: [0, height], z: [back - 0.5, front + depth + 0.2] };
     board.frame(box, 0.85);
-    board.scenery(box);
+    board.scenery(box, { open: true });
     ctx.ask(`${title}: quem acaba com menos comparações?`, `Corrida ${round + 1} de ${races.length}, com ${SIZE} elementos. O quicksort usa o pivô à direita. Toca na tua aposta.`);
     ctx.say('');
 

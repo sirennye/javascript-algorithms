@@ -1,20 +1,26 @@
 import {
-  BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, Group,
-  InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, PCFShadowMap,
-  PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, ShadowMaterial, SphereGeometry,
-  SRGBColorSpace, Vector3, WebGLRenderer,
+  AdditiveBlending, BackSide, BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DirectionalLight,
+  Fog, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial,
+  NeutralToneMapping, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Quaternion, RingGeometry, Scene,
+  SphereGeometry, SRGBColorSpace, Vector3, WebGLRenderer,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { h } from '../ui/dom';
+import {
+  COLORS, Kit, beamTexture, boardFloor, capacitor, coil, glowTexture, processor, ramStick, resistor,
+} from './kit';
 
 const TINTS = {
-  base: '#dff7ec', low: '#6fdcae', high: '#ff9d7a', pivot: '#ffd35c', bad: '#f0476b', wait: '#8fc4ae',
+  base: '#d3efe3', low: '#6fdcae', high: '#ff9d7a', pivot: '#ffd35c', bad: '#f0476b', wait: '#8fc4ae',
 };
 const LEDS = {
   novo: '#7d8c86', visto: '#dff7ec', praticado: '#6fdcae', dominado: '#ffd35c',
 };
-const GOLD = { color: '#f0b94a', metalness: 0.9, roughness: 0.3 };
+const GOLD = { color: COLORS.gold, metalness: 0.9, roughness: 0.3 };
+/** Cor do fundo atrás da placa, igual à do CSS (--noite). */
+const NIGHT = '#04261b';
+const STILL_KEY = 'proximo-passo:luzes-paradas';
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 
@@ -81,9 +87,17 @@ class Board {
     this.direction = new Vector3(0, 0.62, 1).normalize();
     this.world = new Group();
     this.scene.add(this.world);
+    this.kit = new Kit();
+    this.routes = [];
+    this.clock = 0;
     this.build();
     this.clear();
     new ResizeObserver(() => this.fit()).observe(this.element);
+    new IntersectionObserver(([entry]) => {
+      this.visible = entry.isIntersecting;
+      this.schedule();
+    }).observe(this.element);
+    calm.addEventListener('change', () => this.draw());
   }
 
   build() {
@@ -101,21 +115,57 @@ class Board {
     renderer.domElement.addEventListener('webglcontextrestored', () => this.draw());
     this.element.prepend(renderer.domElement);
     scene.environment = new PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environmentIntensity = 0.6;
-    const sun = new DirectionalLight('#fff4e0', 2.2);
-    sun.position.set(-6, 14, 8);
+    scene.environmentIntensity = 0.5;
+    scene.fog = new Fog(NIGHT, 30, 60);
+    // Luz principal quente, da esquerda, e um contraluz frio que recorta os blocos do fundo.
+    const sun = new DirectionalLight('#fff0d6', 2.1);
+    sun.position.set(-7, 13, 8);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(sun.shadow.camera, {
-      left: -14, right: 14, top: 14, bottom: -14,
-    });
     sun.shadow.bias = -0.0005;
     sun.shadow.normalBias = 0.03;
     sun.shadow.radius = 5;
-    // O chão só recebe sombras: a cor é a do fundo da página, sem costura.
-    const floor = onFloor(new Mesh(new PlaneGeometry(120, 120), new ShadowMaterial({ opacity: 0.3 })));
-    floor.receiveShadow = true;
-    scene.add(sun, floor);
+    this.sun = sun;
+    const rim = new DirectionalLight('#7dffd0', 1.5);
+    rim.position.set(8, 6, -12);
+    scene.add(sun, rim, boardFloor());
+    this.glow = glowTexture();
+    this.beam = beamTexture();
+    // As sombras só se refazem quando alguma peça se mexe, não a cada passagem das luzes.
+    renderer.shadowMap.autoUpdate = false;
+    this.lights();
+  }
+
+  /** Dados a correr nas pistas, com um botão para os parar. */
+  lights() {
+    try {
+      this.still = localStorage.getItem(STILL_KEY) === '1';
+    } catch {
+      this.still = false;
+    }
+    const button = h('button', { type: 'button', class: 'still' });
+    const name = () => {
+      const text = this.still ? 'Ligar as luzes do cenário' : 'Parar as luzes do cenário';
+      button.setAttribute('aria-label', text);
+      button.title = text;
+      button.classList.toggle('off', this.still);
+    };
+    button.addEventListener('click', () => {
+      this.still = !this.still;
+      try {
+        localStorage.setItem(STILL_KEY, this.still ? '1' : '0');
+      } catch {
+        // Sem armazenamento, a escolha dura até fechar a página.
+      }
+      name();
+      this.draw();
+    });
+    name();
+    this.element.append(button);
+  }
+
+  get alive() {
+    return Boolean(this.renderer && this.pulses && this.visible && !this.still && !calm.matches);
   }
 
   /** Põe a cena, limpa, dentro de `parent`. */
@@ -145,8 +195,12 @@ class Board {
     this.speed = 1;
     this.world.traverse((item) => {
       if (item.geometry) item.geometry.dispose();
-      if (item.material) item.material.dispose();
+      if (item.material && !item.material.userData.keep) item.material.dispose();
+      if (item.isInstancedMesh) item.dispose();
     });
+    this.kit = new Kit();
+    this.routes = [];
+    this.pulses = null;
     this.world.clear();
     this.layer.replaceChildren();
     this.blocks = new Map();
@@ -162,6 +216,13 @@ class Board {
   frame(box, tilt = 0.62) {
     this.box = box;
     this.direction.set(0, tilt, 1).normalize();
+    if (this.sun) {
+      const reach = Math.max(9, (box.x[1] - box.x[0]) / 2 + 4);
+      Object.assign(this.sun.shadow.camera, {
+        left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 40,
+      });
+      this.sun.shadow.camera.updateProjectionMatrix();
+    }
     this.fit();
   }
 
@@ -170,7 +231,7 @@ class Board {
     if (!width || !height || !this.box) return;
     const { camera, box } = this;
     if (this.renderer) {
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.sharp || 2));
       this.renderer.setSize(width, height, false);
     }
     camera.aspect = width / height;
@@ -205,27 +266,114 @@ class Board {
     this.draw();
   }
 
+  /** Pede um fotograma completo: peças, sombras e botões. */
   draw() {
-    if (this.waiting) return;
-    this.waiting = requestAnimationFrame((now) => {
-      this.waiting = 0;
-      const passed = Math.min(100, now - (this.last || now)) * this.speed;
-      const running = this.tweens;
-      this.tweens = [];
-      const over = [];
-      running.forEach((tween) => {
-        tween.time += passed;
-        tween.update(Math.min(1, tween.time / tween.ms));
-        if (tween.time < tween.ms) this.tweens.push(tween);
-        else over.push(tween.done);
-      });
-      this.last = this.tweens.length ? now : 0;
-      this.placeRods();
-      if (this.renderer) this.renderer.render(this.scene, this.camera);
-      this.placeSpots();
-      over.forEach((done) => done());
-      if (this.tweens.length) this.draw();
+    this.dirty = true;
+    this.schedule();
+  }
+
+  schedule() {
+    if (this.waiting || !(this.dirty || this.alive)) return;
+    this.waiting = requestAnimationFrame((now) => this.paint(now));
+  }
+
+  paint(now) {
+    this.waiting = 0;
+    const full = this.dirty || this.tweens.length > 0;
+    // Só com as luzes a correr, 30 imagens por segundo chegam e poupam bateria.
+    if (!full && now - this.shown < 30) {
+      this.schedule();
+      return;
+    }
+    const gap = Math.min(100, now - (this.shown || now));
+    this.shown = now;
+    this.dirty = false;
+    const passed = Math.min(100, now - (this.last || now)) * this.speed;
+    const running = this.tweens;
+    this.tweens = [];
+    const over = [];
+    running.forEach((tween) => {
+      tween.time += passed;
+      tween.update(Math.min(1, tween.time / tween.ms));
+      if (tween.time < tween.ms) this.tweens.push(tween);
+      else over.push(tween.done);
     });
+    if (this.last && running.length) this.watchSpeed(now - this.last);
+    this.last = this.tweens.length ? now : 0;
+    if (!this.kit.empty) this.settle();
+    if (full) this.placeRods();
+    this.runPulses(gap);
+    if (this.renderer) {
+      if (full) this.renderer.shadowMap.needsUpdate = true;
+      this.renderer.render(this.scene, this.camera);
+    }
+    if (full) this.placeSpots();
+    over.forEach((done) => done());
+    if (this.tweens.length) this.draw();
+    else this.schedule();
+  }
+
+  /** Se o aparelho não acompanha as animações, baixa a resolução uma vez. */
+  watchSpeed(ms) {
+    if (this.sharp) return;
+    this.pace = [...(this.pace || []), ms].slice(-40);
+    if (this.pace.length < 40 || this.pace.reduce((sum, item) => sum + item, 0) / 40 < 30) return;
+    this.sharp = 1.25;
+    this.sun.shadow.mapSize.set(1024, 1024);
+    if (this.sun.shadow.map) {
+      this.sun.shadow.map.dispose();
+      this.sun.shadow.map = null;
+    }
+    this.fit();
+  }
+
+  /** Junta as peças paradas em poucas malhas e prepara as luzes que correm nas pistas. */
+  settle() {
+    this.world.add(...this.kit.build());
+    if (!this.glow || this.pulses) return;
+    const long = this.routes.filter(({ length }) => length > 5);
+    const count = Math.min(long.length, this.narrow ? 8 : 16);
+    if (!count) return;
+    const mesh = new InstancedMesh(new PlaneGeometry(2.6, 0.7), new MeshBasicMaterial({
+      map: this.glow, transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false,
+    }), count);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = -1;
+    this.world.add(mesh);
+    const runs = Array.from({ length: count }, (_, index) => ({
+      ...long[Math.floor((index * long.length) / count)], speed: 2.6 + ((index * 7) % 5) * 0.5, start: index * 7.3,
+    }));
+    runs.forEach((_, index) => mesh.setColorAt(index, new Color(index % 4 ? '#5dffc0' : '#ffd35c')));
+    this.pulses = { mesh, runs };
+  }
+
+  runPulses(gap) {
+    if (!this.pulses) return;
+    const { mesh, runs } = this.pulses;
+    mesh.visible = this.alive;
+    if (!mesh.visible) return;
+    this.clock += gap / 1000;
+    const matrix = new Matrix4();
+    const flat = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2);
+    const up = new Vector3(0, 1, 0);
+    runs.forEach(({
+      legs, length, speed, start,
+    }, index) => {
+      let left = (this.clock * speed + start) % length;
+      const leg = legs.find((item) => {
+        if (left <= item.length) return true;
+        left -= item.length;
+        return false;
+      }) || legs.at(-1);
+      const turn = new Quaternion().setFromAxisAngle(up, leg.angle).multiply(flat);
+      matrix.compose(
+        new Vector3(leg.x + leg.dx * left, 0.07, leg.z + leg.dz * left),
+        turn,
+        new Vector3(1, 1, 1),
+      );
+      mesh.setMatrixAt(index, matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
   }
 
   tween(ms, update) {
@@ -269,9 +417,9 @@ class Board {
   /** Célula dourada com o seu endereço. */
   cell(x, z, address) {
     const { narrow, pitch } = this;
-    const pad = rounded(pitch * 0.87, 0.1, 1.3, solid(GOLD.color, GOLD), 0.04);
-    pad.position.set(x, 0.05, z);
-    this.world.add(pad);
+    this.kit.slab('matte', COLORS.dark, [pitch * 0.95, 0.09, 1.42], [x, 0.045, z], 0.03);
+    this.kit.slab('metal', COLORS.gold, [pitch * 0.82, 0.08, 1.22], [x, 0.08, z], 0.03);
+    this.draw();
     if (address === undefined) return;
     const text = onFloor(sticker(textTexture(address, { size: narrow ? 120 : 92, height: 128 }), 1.3, 0.65));
     text.position.set(x, 0.03, z + 1.02);
@@ -279,62 +427,63 @@ class Board {
   }
 
   /** Pista do circuito, por pontos [x, z]. */
-  trace(points, color = '#169a6d', width = 0.12) {
-    const material = solid(color, { roughness: 0.5 });
-    points.slice(1).forEach(([x, z], index) => {
+  trace(points, color = COLORS.trace, width = 0.1) {
+    const legs = points.slice(1).map(([x, z], index) => {
       const [fromX, fromZ] = points[index];
       const length = Math.hypot(x - fromX, z - fromZ);
-      const line = new Mesh(new BoxGeometry(length + width, 0.04, width), material);
-      line.position.set((x + fromX) / 2, 0.02, (z + fromZ) / 2);
-      line.rotation.y = -Math.atan2(z - fromZ, x - fromX);
-      line.receiveShadow = true;
-      this.world.add(line);
+      const angle = -Math.atan2(z - fromZ, x - fromX);
+      const middle = [(x + fromX) / 2, 0.02, (z + fromZ) / 2];
+      this.kit.box('matte', color, [length + width * 0.6, 0.04, width], middle, [0, angle, 0]);
+      return {
+        x: fromX, z: fromZ, dx: (x - fromX) / length, dz: (z - fromZ) / length, length, angle,
+      };
     });
+    this.routes.push({ legs, length: legs.reduce((sum, { length }) => sum + length, 0) });
+    this.draw();
   }
 
-  /** Resto da placa, à volta e atrás da zona de jogo. Fica sempre parado. */
-  scenery({ x: [left, right], z: [back] }, chips = []) {
-    const gold = solid(GOLD.color, GOLD);
+  /**
+   * Resto da placa, à volta e atrás da zona de jogo: processador, módulos de memória e
+   * componentes. `open` deixa o fundo livre e afasta as peças grandes para os lados.
+   */
+  scenery({ x: [left, right], z: [back] }, { open = false } = {}) {
+    const { kit, narrow } = this;
     const via = (x, z) => {
-      const ring = new Mesh(new CylinderGeometry(0.17, 0.17, 0.06, 20), gold);
-      ring.position.set(x, 0.03, z);
-      this.world.add(ring);
+      kit.tube('metal', COLORS.gold, 0.17, 0.06, [x, 0.03, z], 18);
+      kit.tube('matte', COLORS.dark, 0.08, 0.07, [x, 0.03, z], 12);
     };
     for (let line = 0; line < 9; line += 1) {
       const z = back - 1.3 - line * 1.25;
       const cut = left - 3 + ((line * 37) % 11) * ((right - left + 6) / 11);
       const drop = line % 2 ? 0.6 : -0.6;
-      this.trace([[-30, z], [cut - 0.6, z], [cut, z + drop], [cut + 2.2, z + drop]]);
-      this.trace([[cut + 4.4, z - drop], [cut + 5, z], [30, z]]);
+      this.trace([[-24, z], [cut - 0.6, z], [cut, z + drop], [cut + 2.2, z + drop]]);
+      this.trace([[24, z], [cut + 5, z], [cut + 4.4, z - drop], [cut + 4.2, z - drop]]);
       via(cut + 2.4, z + drop);
       via(cut + 4.2, z - drop);
     }
-    if (this.narrow) return;
-    [left - 1.6, right + 1.6].forEach((x, side) => {
+    const half = (right - left) / 2;
+    const middle = (left + right) / 2;
+    const away = open ? half + 4.4 : half * 0.52;
+    const far = back - (open ? 1.5 : 4);
+    if (!(open && narrow)) {
+      processor(kit, middle - away, far - 0.4, narrow ? 3 : 3.6);
+      [0, 1, 2].forEach((item) => ramStick(kit, middle + away, far + 0.8 - item * 1.25, narrow ? 3 : 4.4));
+    }
+    if (narrow) return;
+    [left - 1.7, right + 1.7].forEach((x, side) => {
       const out = side ? 1 : -1;
-      [0, 1, 2].forEach((item) => {
-        const can = new Mesh(new CylinderGeometry(0.42, 0.42, 1.1, 32), solid('#c9d6d1', { metalness: 0.7, roughness: 0.25 }));
-        const base = rounded(1, 0.18, 1, solid('#1d2422'));
-        can.position.set(x + out * (item * 1.5 + 0.3), 0.68, back - 1 - item * 0.5);
-        base.position.set(can.position.x, 0.1, can.position.z);
-        can.castShadow = true;
-        this.world.add(can, base);
-      });
-      [0, 1, 2, 3].forEach((item) => {
-        const part = rounded(0.9, 0.26, 0.42, solid(item % 2 ? '#1d2422' : '#7a4b2a'), 0.04);
-        part.position.set(x + out * 0.7, 0.16, back + 1 + item * 0.85);
-        this.world.add(part);
-        this.trace([[x + out * 0.7, part.position.z], [x + out * 20, part.position.z]]);
-        [-0.42, 0.42].forEach((end) => {
-          const tip = new Mesh(new BoxGeometry(0.14, 0.3, 0.46), gold);
-          tip.position.set(part.position.x + end, 0.16, part.position.z);
-          this.world.add(tip);
+      if (!open) {
+        [0, 1, 2].forEach((item) => {
+          capacitor(kit, x + out * (item * 1.25 + 0.4), back - 0.9 - item * 0.7, 0.42, 1.15 - item * 0.12);
         });
+        coil(kit, x + out * 1.1, back + 1.1);
+      }
+      [0, 1, 2, 3].forEach((item) => {
+        const z = back + (open ? 1.6 : 2.4) + item * 0.8;
+        resistor(kit, x + out * 0.8, z, item % 2 ? COLORS.dark : '#7a4b2a');
+        this.trace([[x + out * 1.3, z], [x + out * 12, z]]);
       });
     });
-    chips.forEach((name, index) => this.chip({
-      x: (index - (chips.length - 1) / 2) * 6.4, z: back - 3.6, width: 4, depth: 1.9, name, size: 84,
-    }));
   }
 
   chip({
@@ -344,14 +493,13 @@ class Board {
     const body = rounded(width, 0.5, depth, solid('#1d2422', { roughness: 0.65 }));
     body.position.y = 0.33;
     group.add(body);
-    const gold = solid(GOLD.color, GOLD);
+    const parts = new Kit();
     const pins = Math.floor((width - 0.3) / 0.36);
     for (let pin = 0; pin < pins; pin += 1) {
       [-1, 1].forEach((side) => {
-        const leg = new Mesh(new BoxGeometry(0.15, 0.14, 0.32), gold);
-        leg.position.set((pin - (pins - 1) / 2) * 0.36, 0.09, side * (depth / 2 + 0.12));
-        leg.castShadow = true;
-        group.add(leg);
+        const at = (pin - (pins - 1) / 2) * 0.36;
+        parts.box('metal', COLORS.gold, [0.15, 0.24, 0.12], [at, 0.2, side * (depth / 2 + 0.04)]);
+        parts.box('metal', COLORS.gold, [0.15, 0.06, 0.26], [at, 0.06, side * (depth / 2 + 0.2)]);
       });
     }
     const label = onFloor(sticker(
@@ -362,10 +510,18 @@ class Board {
     label.position.set(0, 0.6, leds.length ? -0.14 : 0);
     group.add(label);
     leds.forEach((status, index) => {
-      const lamp = new Mesh(new CylinderGeometry(0.1, 0.1, 0.08, 20), new MeshBasicMaterial({ color: LEDS[status] }));
-      lamp.position.set((index - (leds.length - 1) / 2) * 0.32, 0.62, depth / 2 - 0.24);
-      group.add(lamp);
+      const at = (index - (leds.length - 1) / 2) * 0.34;
+      parts.tube('light', LEDS[status], 0.1, 0.08, [at, 0.62, depth / 2 - 0.24], 20);
+      if (status === 'novo') return;
+      const halo = onFloor(new Mesh(new PlaneGeometry(0.62, 0.62), new MeshBasicMaterial({
+        map: this.glow, color: LEDS[status], transparent: true, depthWrite: false, blending: AdditiveBlending,
+      })));
+      halo.position.set(at, 0.68, depth / 2 - 0.24);
+      group.add(halo);
     });
+    // Entalhe que marca o pino 1, como nos chips verdadeiros.
+    parts.tube('matte', '#0b100f', 0.09, 0.02, [-width / 2 + 0.22, 0.585, -depth / 2 + 0.22], 18);
+    group.add(...parts.build());
     group.position.set(x, 0, z);
     this.world.add(group);
     if (!link) return;
@@ -382,7 +538,14 @@ class Board {
   /** Bloco com um valor; a altura é o valor. */
   block(id, value, { x, y = 0, z = 0 }, { rise = 0.22, height = 0.6 + value * rise, ghost = false } = {}) {
     const tint = ghost ? 'pivot' : 'base';
-    const material = solid(TINTS[tint], { roughness: 0.2, transparent: ghost, opacity: ghost ? 0.7 : 1 });
+    const material = new MeshPhysicalMaterial({
+      color: TINTS[tint],
+      roughness: 0.4,
+      clearcoat: 0.6,
+      clearcoatRoughness: 0.2,
+      transparent: ghost,
+      opacity: ghost ? 0.7 : 1,
+    });
     const body = rounded(1, height, 1, material, 0.12);
     body.castShadow = !ghost;
     body.position.y = height / 2 + 0.1;
@@ -554,6 +717,26 @@ class Board {
       const arc = Math.sin(ease(t) * Math.PI);
       group.position.y += arc * lift;
       group.position.z += arc * out;
+      if (t === 1 && lift && !end.y) this.ripple(end.x, end.z);
+    });
+  }
+
+  /** Onda de luz no sítio onde um bloco pousa. */
+  ripple(x, z) {
+    if (calm.matches || !this.renderer) return;
+    const material = new MeshBasicMaterial({
+      color: '#7dffd0', transparent: true, depthWrite: false, blending: AdditiveBlending,
+    });
+    const ring = onFloor(new Mesh(new RingGeometry(0.86, 1, 48), material));
+    ring.position.set(x, 0.14, z);
+    this.world.add(ring);
+    this.tween(460, (t) => {
+      ring.scale.setScalar(0.6 + ease(t) * 1.1);
+      material.opacity = 0.7 * (1 - t);
+      if (t < 1) return;
+      ring.removeFromParent();
+      ring.geometry.dispose();
+      material.dispose();
     });
   }
 
@@ -585,16 +768,20 @@ class Board {
       const light = new Mesh(
         new CylinderGeometry(this.pitch * 0.41, this.pitch * 0.46, 4.4, 32, 1, true),
         new MeshBasicMaterial({
-          color, transparent: true, opacity: 0.2, side: DoubleSide, depthWrite: false,
+          color, alphaMap: this.beam, transparent: true, opacity: 0.55, side: BackSide, depthWrite: false,
         }),
       );
+      const spot = onFloor(new Mesh(new PlaneGeometry(2.6, 2.6), new MeshBasicMaterial({
+        map: this.glow, color, transparent: true, opacity: 0.4, depthWrite: false, blending: AdditiveBlending,
+      })));
+      spot.position.y = 0.04;
       light.position.y = 2.2;
       const arrow = new Mesh(new ConeGeometry(0.2, 0.36, 24), new MeshBasicMaterial({ color }));
       arrow.position.set(side * 0.36, 0.2, 1.75);
       arrow.rotation.x = -0.5;
       const letter = onFloor(sticker(textTexture(name, { color, size: 190 }), 0.8, 0.8));
       letter.position.set(side * 0.36, 0.05, 2.35);
-      beam.add(light, arrow, letter);
+      beam.add(light, spot, arrow, letter);
       beam.position.set(x, 0, z);
       this.pointers.set(name, beam);
       this.world.add(beam);

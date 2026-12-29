@@ -5,6 +5,7 @@
   --pista: #0f8059;
   --fundo: #064a34;
   --tinta: #04261b;
+  --noite: #04261b;
   --ouro: #ffd35c;
   --bloco: #e9fbf2;
   --menta: #6fdcae;
@@ -47,7 +48,13 @@ button:disabled { cursor: default; }
 .scene { position: absolute; inset: 0; }
 .scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .scene canvas { mask: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent), linear-gradient(transparent, #000 12%, #000 97%, transparent); mask-composite: intersect; }
-.map .scene canvas { mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent), linear-gradient(transparent, #000 4%, #000 98%, transparent); }
+.still { position: absolute; right: 8px; top: 8px; width: 44px; height: 44px; padding: 0; border: 2px solid #7fb8a3; border-radius: 6px; background: var(--noite); }
+.still::before { content: ''; display: block; width: 14px; height: 16px; margin: auto; border: solid #fff; border-width: 0 5px; }
+.still.off::before { border: solid transparent; border-width: 8px 0 8px 14px; border-left-color: #fff; width: 0; height: 0; }
+.still:hover { background: var(--fundo); }
+.flat .still { display: none; }
+@media (prefers-reduced-motion: reduce) { .still { display: none; } }
+.map .scene canvas { mask-image: linear-gradient(90deg, transparent, #000 16%, #000 96%, transparent), linear-gradient(transparent, #000 4%, #000 98%, transparent); }
 .hot { position: absolute; inset: 0; overflow: hidden; }
 .spot, .lane { position: absolute; left: 0; top: 0; background: none; border: 0; padding: 0; border-radius: 10px; }
 .spot > span { opacity: 0; }
@@ -69,7 +76,7 @@ button:disabled { cursor: default; }
 .flat .spot[data-tint=bad] { background: #f0476b; }
 
 /* Mapa */
-.home { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); min-height: 100svh; align-items: center; }
+.home { background: var(--noite); display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); min-height: 100svh; align-items: center; }
 .intro { display: grid; gap: 20px; padding: clamp(20px, 4vw, 56px); padding-right: 0; position: relative; z-index: 1; }
 .intro h1 { font-size: clamp(42px, 5.4vw, 80px); line-height: 1; letter-spacing: -.02em; }
 .intro p { font-size: 19px; max-width: 32ch; }
@@ -114,7 +121,7 @@ progress::-moz-progress-bar { background: var(--ouro); }
 .play { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 370px); gap: clamp(16px, 2.5vw, 40px); align-items: start; margin-top: 8px; }
 .play:has(.side:empty) { grid-template-columns: minmax(0, 1fr); }
 .side:empty { display: none; }
-.stage .view { height: clamp(290px, 54svh, 580px); }
+.stage .view { height: clamp(290px, 54svh, 580px); background: var(--noite); border-radius: 6px; overflow: hidden; }
 .controls { margin-top: 14px; min-height: 48px; }
 .controls:empty { min-height: 0; margin: 0; }
 .feedback { min-height: 3.6em; margin-top: 8px; padding: 10px 16px; font-weight: 600; border-radius: 6px; background: var(--fundo); }
@@ -234,7 +241,7 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
   .items .cover { grid-area: auto / 1 / auto / -1; margin-bottom: 8px; }
   .items .cover svg { width: 100%; max-height: 150px; }
   .item-text { grid-column: 1 / -1; }
-  .stage .view { height: 300px; margin-inline: -16px; }
+  .stage .view { height: 300px; margin-inline: -16px; border-radius: 0; }
   .stage .view .scene canvas { mask-image: none; }
   .lane b, .lane .count { font-size: 14px; }
   .film-foot { flex-direction: column; align-items: start; gap: 8px; padding: 10px 12px 12px; }

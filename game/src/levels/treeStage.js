@@ -21,7 +21,7 @@ export function treeStage(ctx, { size, levels }) {
   const half = (size / 2) * PITCH + 0.3;
   const box = { x: [-half, half], y: [0, levels * STEP + 1.7], z: [-0.6, 0.8] };
   board.frame(box, 0.2);
-  board.scenery({ x: box.x, z: [-2, 1] });
+  board.scenery({ x: box.x, z: [-2, 1] }, { open: true });
   const place = (rank, depth, count) => ({ x: (rank - (count - 1) / 2) * PITCH, y: (levels - 1 - depth) * STEP, z: 0 });
   const spots = new Map();
   let slots = [];

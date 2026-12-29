@@ -47,15 +47,15 @@ function homeView() {
       const [px, pz] = place(index - 1);
       const lit = statuses(WORLDS[index - 1]).every((item) => item === 'dominado');
       const bend = z - 1.42;
-      [-0.3, 0, 0.3].forEach((off) => board.trace(pz === z
+      [-0.36, 0, 0.36].forEach((off) => board.trace(pz === z
         ? [[px + 1.6, z + off], [x - 1.6, z + off]]
-        : [[px + off, pz + 1], [px + off, bend + off / 3], [x + off, bend + off / 3], [x + off, z - 1]], lit ? '#ffd35c' : undefined));
+        : [[px + off, pz + 1], [px + off, bend + off / 2], [x + off, bend + off / 2], [x + off, z - 1]], lit ? '#ffd35c' : '#1d9a70'));
     });
     const x = ((columns - 1) * stepX) / 2 + 1.75;
     const z = ((rows - 1) * stepZ) / 2 + 1.1;
     const box = { x: [-x, x], y: [0, 0.6], z: [-z, z] };
     board.frame(box, wide ? 1.3 : 2.2);
-    board.scenery(box);
+    board.scenery(box, { open: true });
   };
   getBoard().then((board) => { if (view.isConnected) build(board); });
 

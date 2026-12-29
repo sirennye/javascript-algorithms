@@ -32,7 +32,10 @@
     "test": "jest",
     "coverage": "npm run test -- --coverage",
     "ci": "npm run lint && npm run coverage",
-    "prepare": "husky"
+    "prepare": "husky",
+    "game:dev": "vite game",
+    "game:build": "vite build game",
+    "game:lint": "eslint game/src"
   },
   "devDependencies": {
     "@babel/cli": "^7.28.6",
@@ -45,7 +48,9 @@
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "husky": "^9.1.7",
     "jest": "^30.2.0",
-    "pngjs": "^7.0.0"
+    "pngjs": "^7.0.0",
+    "vite": "^7.3.8",
+    "vite-plugin-singlefile": "^2.3.4"
   },
   "engines": {
     "node": ">=22.0.0",

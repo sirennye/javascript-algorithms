@@ -4,7 +4,19 @@ import {
 } from '../engine/exam';
 import { h } from './dom';
 import { saveCard, saveExam } from './progress';
-import { answerField } from './question';
+import { answerField, questionFilm } from './question';
+
+/** Botão que se troca pela solução animada. Só cria a animação quando é pedida. */
+function solution(question) {
+  const button = h('button', { type: 'button', class: 'plain' }, 'Ver a solução animada');
+  button.addEventListener('click', () => {
+    const film = questionFilm(question);
+    button.replaceWith(film.element);
+    film.play('solve');
+    film.element.querySelector('button').focus({ preventScroll: true });
+  });
+  return button;
+}
 
 /** Exame de um mundo, ou exame geral quando world é undefined. */
 export function examView(world) {
@@ -41,6 +53,7 @@ export function examView(world) {
         h('p', {}, h('b', {}, marks[index] ? 'Certa: ' : 'A tua resposta: '), answerText(question, answers[index])),
         marks[index] ? null : h('p', {}, h('b', {}, 'Resposta certa: '), answerText(question, question.resposta)),
         h('p', {}, question.explicacao),
+        solution(question),
         h('p', { class: 'note' }, question.fonte),
       ]))),
     );
@@ -59,6 +72,7 @@ export function examView(world) {
     const form = h('form', {}, [
       h('p', { class: 'note' }, `Pergunta ${at + 1} de ${questions.length}`),
       title,
+      questionFilm(question).element,
       field,
       h('div', { class: 'row' }, [
         h('button', { class: 'main', type: 'submit' }, last ? 'Entregar exame' : 'Pergunta seguinte'),

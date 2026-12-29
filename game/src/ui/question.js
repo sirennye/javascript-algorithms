@@ -1,4 +1,6 @@
 import { answerText, isCorrect, pickQuestions } from '../engine/exam';
+import { filmPlayer } from '../anim/player';
+import { filmOf } from '../anim/scenes';
 import { h } from './dom';
 
 const HINTS = {
@@ -21,6 +23,13 @@ export function answerField(question, value, onAnswer) {
   }));
 }
 
+/** Animação da pergunta, já a mostrar a parte que não revela a resposta. */
+export function questionFilm({ id }) {
+  const film = filmPlayer(filmOf(id));
+  film.play('ask');
+  return film;
+}
+
 /** Uma pergunta com correção imediata. Resolve com true ou false quando se avança. */
 export function askQuestion(parent, original, nextText) {
   const [question] = pickQuestions([original], undefined, 1);
@@ -30,7 +39,8 @@ export function askQuestion(parent, original, nextText) {
     const button = h('button', { class: 'main', type: 'submit' }, 'Responder');
     const field = answerField(question, '', (value) => { answer = value; });
     const title = h('h2', { tabindex: -1 }, question.enunciado);
-    const form = h('form', { class: 'question' }, title, field, verdict, h('div', { class: 'row' }, button));
+    const film = questionFilm(question);
+    const form = h('form', { class: 'question' }, title, film.element, field, verdict, h('div', { class: 'row' }, button));
     let right = null;
     form.addEventListener('submit', (event) => {
       event.preventDefault();
@@ -43,6 +53,7 @@ export function askQuestion(parent, original, nextText) {
         return;
       }
       right = isCorrect(question, answer);
+      film.play('solve');
       verdict.className = `verdict ${right ? 'hit' : 'miss'}`;
       verdict.replaceChildren(
         h('p', {}, h('b', {}, right ? 'Certo.' : `A resposta é: ${answerText(question, question.resposta)}`)),
@@ -51,7 +62,11 @@ export function askQuestion(parent, original, nextText) {
       field.querySelectorAll('input').forEach((input) => { input.disabled = true; });
       if (field.matches('input')) field.disabled = true;
       button.textContent = nextText;
-      button.focus();
+      // Veredito, solução animada e botão ficam juntos, sem ter de procurar por baixo das opções.
+      film.element.after(verdict, button.parentElement);
+      button.focus({ preventScroll: true });
+      const { top } = film.element.getBoundingClientRect();
+      if (top < 0 || form.getBoundingClientRect().bottom > window.innerHeight) film.element.scrollIntoView();
     });
     parent.replaceChildren(form);
     title.focus({ preventScroll: true });

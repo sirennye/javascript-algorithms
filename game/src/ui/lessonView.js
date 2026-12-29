@@ -6,7 +6,7 @@ import { filmOf } from '../anim/scenes';
 import { coverOf } from '../anim/scenes/covers';
 import { codePanel } from './board';
 import { h } from './dom';
-import { saveCard, saveSeen } from './progress';
+import { saveSeen } from './progress';
 import { askQuestion } from './question';
 
 const questions = [...bank.perguntas, ...Object.values(EXPLAIN).flat()];
@@ -36,7 +36,6 @@ export function lessonView(world) {
     for (let at = 0; at < lesson.check.length; at += 1) {
       const question = questions.find(({ id }) => id === lesson.check[at]);
       const answer = await askQuestion(recall, question, at < lesson.check.length - 1 ? 'Seguinte' : 'Acabar');
-      saveCard(question.id, answer.right, answer.sure);
       if (answer.right) right += 1;
     }
     saveSeen(lessonId(world.id));

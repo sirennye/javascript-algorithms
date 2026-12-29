@@ -110,7 +110,7 @@ async function play(ctx, races) {
 
     const winners = lanes.filter(({ frames }) => frames.length === least).map(({ name }) => name);
     if (winners.includes(bet)) ctx.hit(`Aposta certa, com ${least} comparações. ${why}`);
-    else ctx.miss(`Ganhou o ${NAMES[winners[0]]}, com ${least} comparações. ${why}`);
+    else ctx.miss(`Ganhou o ${NAMES[winners[0]]}, com ${least} comparações. ${why}`, 'pior-caso');
     if (round < races.length - 1) await ctx.choose('Próxima corrida');
   }
 }

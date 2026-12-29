@@ -144,7 +144,7 @@ async function play(ctx, input, { help }) {
       } else if (picked === large) {
         const { x: home } = board.blocks.get(large).group.position;
         const before = board.blocks.get(large).tint;
-        ctx.miss(`Assim, o ${large} ficava antes do ${small} e S deixava de estar ordenado. Entra a cabeça menor.`);
+        ctx.miss(`Assim, o ${large} ficava antes do ${small} e S deixava de estar ordenado. Entra a cabeça menor.`, 'fusao');
         board.tint(large, 'bad');
         await memory.drop(large, start + slot);
         await board.wait(1000);
@@ -152,7 +152,7 @@ async function play(ctx, input, { help }) {
         board.tint(large, before);
         board.label(large, `${large}, na metade ${heads.left[0] === large ? 'L' : 'R'}`);
       } else {
-        ctx.miss(`O ${picked} ainda tem outro à frente. O merge só compara as cabeças, o primeiro elemento de cada metade.`);
+        ctx.miss(`O ${picked} ainda tem outro à frente. O merge só compara as cabeças, o primeiro elemento de cada metade.`, 'fusao');
         await board.shake(picked);
       }
     }

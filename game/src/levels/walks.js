@@ -98,7 +98,7 @@ async function play(ctx, input, { help }) {
       await board.spark({ x, y: y + 1.3 }, 260);
     } else {
       const before = board.blocks.get(picked).tint;
-      ctx.miss(reason(root, input.order, picked, seen));
+      ctx.miss(reason(root, input.order, picked, seen), 'percurso');
       board.tint(picked, 'bad');
       await board.shake(picked);
       await board.wait(700);

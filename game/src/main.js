@@ -10,7 +10,10 @@ import { examStatus, status, study } from './ui/progress';
 import { examView } from './ui/examView';
 import { lessonView } from './ui/lessonView';
 import { studyView } from './ui/studyView';
-import { mixedView, reviewView, todayQueue } from './ui/reviewView';
+import { mistakesView, openMistakes } from './ui/mistakesView';
+import {
+  mistakesReview, mixedView, reviewView, todayQueue,
+} from './ui/reviewView';
 
 const app = document.querySelector('#app');
 
@@ -36,6 +39,7 @@ function homeView() {
   const started = STUDY_LEVELS.some(({ id }) => status(id) !== 'novo');
   const nextText = next && `${started ? 'Continuar' : 'Começar'}: ${next.title}`;
   const due = todayQueue().length;
+  const mistakes = openMistakes().length;
   const links = WORLDS.map((world) => {
     const done = statuses(world);
     const count = done.filter((item) => item === 'dominado').length;
@@ -100,7 +104,8 @@ function homeView() {
         due ? h('a', { class: 'main', href: '#revisao' }, `Revisão do dia: ${due} para rever`) : null,
         next ? h('a', { class: due ? 'plain' : 'main', href: `#nivel-${next.id}` }, nextText) : null,
         h('a', { class: 'plain', href: '#treino' }, 'Treino misturado'),
-        h('a', { class: 'plain', href: '#exame-geral' }, 'Fazer o exame geral'),
+        h('a', { class: 'plain', href: '#exame-geral' }, 'Exame geral'),
+        mistakes ? h('a', { class: 'plain', href: '#erros' }, `Os teus erros: ${mistakes}`) : null,
       ]),
       h('p', { class: 'note' }, 'Cada luz de um chip é um nível ou exame:'),
       h('ul', { class: 'legend' }, Object.keys(STATUS_NAMES).map((key) => h('li', {}, badge(key)))),
@@ -152,6 +157,8 @@ function route() {
   const { hash } = window.location;
   if (hash === '#revisao') return reviewView();
   if (hash === '#treino') return mixedView();
+  if (hash === '#erros') return mistakesView();
+  if (hash === '#rever-erros') return mistakesReview();
   const [, kind, id] = hash.match(/^#(mundo|aula|nivel|exame)-(.+)$/) || [];
   const world = WORLDS.find((item) => String(item.id) === id);
   if (kind === 'exame' && id === 'geral') return examView();

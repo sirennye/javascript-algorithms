@@ -1,5 +1,6 @@
 import {
-  addDays, dayText, emptyState, markCard, markExam, markPracticed, markSeen, markSolo,
+  addDays, commonErrors, dayText,
+  emptyState, markCard, markError, markExam, markFixed, markPracticed, markSeen, markSolo,
   mixedSession, nextReview, reviewQueue, statusOf,
 } from '../study';
 
@@ -70,6 +71,21 @@ describe('sistema de estudo', () => {
     expect(new Set(themes).size).toBe(6);
     expect(session.filter(({ kind }) => kind === 'skills')).toHaveLength(2);
     expect(mixedSession(questions, [])).toHaveLength(6);
+  });
+
+  it('guarda os erros mais comuns até ficarem corrigidos em dois dias', () => {
+    let state = markError(emptyState(), 'a', { text: '1' }, DAY);
+    ['2', '3', '4'].forEach((text) => { state = markError(state, 'b', { text }, DAY); });
+    expect(commonErrors(state).map(({ kind, count }) => [kind, count])).toEqual([['b', 3], ['a', 1]]);
+    expect(state.errors.b.last).toEqual([{ text: '4' }, { text: '3' }]);
+    const known = { skills: [], cards: [], errors: ['a', 'b'] };
+    expect(reviewQueue(state, '2026-12-31', known)).toHaveLength(1);
+    state = markFixed(markFixed(state, 'b', DAY), 'b', DAY);
+    expect(commonErrors(state)[0].fixed).toBe(false);
+    state = markFixed(state, 'b', '2027-01-02');
+    expect(commonErrors(state).map(({ kind, fixed }) => [kind, fixed])).toEqual([['a', false], ['b', true]]);
+    expect(state.errors.b.due).toBe(null);
+    expect(commonErrors(markError(state, 'b', { text: '5' }, '2027-01-03'))[0]).toMatchObject({ kind: 'b', count: 4, fixed: false });
   });
 
   it('guarda a melhor nota de cada exame', () => {

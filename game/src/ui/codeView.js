@@ -1,3 +1,4 @@
+import { PUZZLE_ERRORS } from '../data/erros';
 import { fits } from '../engine/code';
 import { shuffle } from '../engine/exam';
 import { h } from './dom';
@@ -20,7 +21,7 @@ function fly(element, from) {
 }
 
 /** Montar o código, linha a linha. Resolve com o número de erros quando o programa está completo. */
-export function buildCode(ctx, variants) {
+export function buildCode(ctx, variants, level) {
   const [puzzle] = shuffle(variants);
   const placed = [];
   let misses = 0;
@@ -36,7 +37,8 @@ export function buildCode(ctx, variants) {
     const pick = (button, line, why) => {
       if (!fits(puzzle, placed, line)) {
         misses += 1;
-        ctx.miss(why || 'Essa linha faz parte do programa, mas não vem agora.');
+        const kind = why && PUZZLE_ERRORS[level][puzzle.wrong.findIndex(([text]) => text === line)];
+        ctx.miss(why || 'Essa linha faz parte do programa, mas não vem agora.', kind, `Puseste a linha ${line.trim()} em ${puzzle.title}. ${why}`);
         // Uma linha com erro já ensinou o que tinha a ensinar.
         if (why) button.disabled = true;
         return;

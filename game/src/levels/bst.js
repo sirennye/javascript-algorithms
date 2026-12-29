@@ -103,7 +103,7 @@ async function placeKey(ctx, stage, root, key, help) {
     if (!found) {
       const { key: other, side } = chosen.trail.find((turn) => (key < turn.key) !== (turn.side === 'left'));
       const before = board.blocks.get(other).tint;
-      ctx.miss(`Assim, o ${key} ficava à ${side === 'left' ? 'esquerda' : 'direita'} do ${other}, mas ${key} ${sign(key, other)} ${other}.`);
+      ctx.miss(`Assim, o ${key} ficava à ${side === 'left' ? 'esquerda' : 'direita'} do ${other}, mas ${key} ${sign(key, other)} ${other}.`, 'lado-bst');
       board.tint(other, 'bad');
       const { x, y } = stage.slotAt(chosen.rank);
       await board.move(key, { x, y, z: 0.7 });
@@ -141,11 +141,11 @@ async function eraseKey(ctx, stage, root, gone, help) {
       // Também dá uma BST válida, por isso não conta como erro.
       ctx.say(`O ${picked} também mantinha a ordem: é o antecessor. Aqui usa-se o sucessor, a menor chave da direita.`);
     } else if (!found && !inside.includes(picked)) {
-      ctx.miss(`O ${picked} não está por baixo do ${gone}. O substituto sai da subárvore direita dele.`);
+      ctx.miss(`O ${picked} não está por baixo do ${gone}. O substituto sai da subárvore direita dele.`, 'sucessor');
     } else if (!found && picked < gone) {
-      ctx.miss(`Assim, o ${previous} ficava à esquerda do ${picked}, mas ${previous} > ${picked}.`);
+      ctx.miss(`Assim, o ${previous} ficava à esquerda do ${picked}, mas ${previous} > ${picked}.`, 'sucessor');
     } else if (!found) {
-      ctx.miss(`Assim, o ${next} ficava à direita do ${picked}, mas ${next} < ${picked}.`);
+      ctx.miss(`Assim, o ${next} ficava à direita do ${picked}, mas ${next} < ${picked}.`, 'sucessor');
     }
     if (!found) {
       await board.shake(picked);

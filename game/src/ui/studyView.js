@@ -70,7 +70,7 @@ export function studyView({ world, level }) {
     },
     async codigo() {
       ctx.code(null);
-      saveCard(codeId(level.id), await buildCode(ctx, code) <= 1);
+      saveCard(codeId(level.id), await buildCode(ctx, code, level.id) <= 1);
       await ctx.choose('Explicar porquê');
       return 'explicar';
     },
@@ -79,8 +79,7 @@ export function studyView({ world, level }) {
       ctx.view.hidden = true;
       ctx.ask('Explica porquê', 'No teste também tens de justificar.');
       const [question] = shuffle(EXPLAIN[level.id]);
-      const { right, sure } = await askQuestion(ctx.extra, question, 'Acabar o nível', { explain: true });
-      saveCard(question.id, right, sure);
+      await askQuestion(ctx.extra, question, 'Acabar o nível', { explain: true });
       return 'fim';
     },
     async fim() {

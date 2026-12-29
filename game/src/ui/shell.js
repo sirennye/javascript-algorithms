@@ -1,6 +1,7 @@
 import { getBoard } from '../scene/board';
 import { codePanel } from './board';
 import { h, replay } from './dom';
+import { saveError } from './progress';
 import { soundButton } from './sound';
 
 /** Ecrã de jogo: pergunta, cena 3D, comentário, comandos e código. É o `ctx` que os níveis recebem. */
@@ -57,7 +58,9 @@ export function shell({ title, back, backText }) {
       if (ctx.board.sound) ctx.board.sound.hit();
       ctx.say(text, 'hit');
     },
-    miss(text) {
+    /** Conta um erro. Com `kind`, fica guardado nos erros mais comuns, com `example` ou o próprio texto. */
+    miss(text, kind, example = text) {
+      if (kind) saveError(kind, { text: example });
       ctx.misses += 1;
       errors.textContent = ctx.misses === 1 ? '1 erro' : `${ctx.misses} erros`;
       if (ctx.board.sound) ctx.board.sound.miss();

@@ -17,6 +17,7 @@ npm run game:lint
 - `src/data/aulas.js` tem a explicação de cada tema e `src/ui/lessonView.js` mostra-a. Reaproveita as animações das perguntas; as perguntas de `check` não podem estar resolvidas na própria explicação (há um teste).
 - `src/data/codigo.js` tem o código por montar: `lines`, outras ordens certas em `also` e linhas com erros típicos em `wrong`. Ao mudar, confirma que nenhuma outra ordem dá um programa certo. `src/ui/codeView.js` é o ecrã.
 - `src/ui/question.js` pergunta se há certeza. Acertar com dúvida põe a pergunta na revisão; falhar com certeza passa-a à frente (`markCard` em `study.js`).
+- `src/data/erros.js` tem os tipos de erro. Cada pergunta pertence a um só (há um teste); nos níveis, `ctx.miss(texto, tipo)` guarda o erro. `src/ui/mistakesView.js` é a página `#erros`, e `#rever-erros` explica os três mais comuns e deixa tentar outra vez. Um erro fica corrigido ao acertar com certeza em dois dias.
 - `#treino` é o treino misturado: seis perguntas de temas diferentes e até dois algoritmos já praticados.
 - `src/ui/studyView.js` conduz as fases Ver, Prever, Sem pistas, Montar código e Explicar. `src/ui/reviewView.js` é a revisão do dia.
 - `src/ui/sound.js` faz os sons com o ZzFX. Um nível com som tem `sound: true` e põe `board.sound = voice`: cada bloco que pousa dá a nota do seu valor. O som só toca depois do primeiro gesto e desliga-se no cabeçalho.

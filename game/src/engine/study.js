@@ -2,7 +2,8 @@ import { shuffle } from './exam';
 
 /**
  * Sistema de estudo: domínio por tema e revisão espaçada. São funções puras sobre
- * state = { skills: { id: { seen, practiced, days, due } }, cards: { id: { step, due } }, exams: { id: pontos } }.
+ * state = { skills: { id: { seen, practiced, days, due } }, cards: { id: { step, due } }, exams: { id: pontos },
+ * errors: { tipo: { count, last, day, days, due } } }.
  * Os dias são texto 'AAAA-MM-DD'.
  */
 export const GAPS = [1, 3, 7, 14];
@@ -11,7 +12,9 @@ export const STATUS_NAMES = {
   novo: 'Por ver', visto: 'Visto', praticado: 'Praticado', dominado: 'Dominado',
 };
 
-export const emptyState = () => ({ skills: {}, cards: {}, exams: {} });
+export const emptyState = () => ({
+  skills: {}, cards: {}, exams: {}, errors: {},
+});
 
 export function dayText(date = new Date()) {
   const two = (number) => String(number).padStart(2, '0');
@@ -74,12 +77,42 @@ export function markCard(state, id, right, day, sure = null) {
   return { ...state, cards };
 }
 
+const LAST = 2;
+
+/** Guarda mais um erro de um tipo. `example` é o que se respondeu; ficam só os últimos. */
+export function markError(state, kind, example, day) {
+  const { count = 0, last = [] } = state.errors[kind] || {};
+  return {
+    ...state,
+    errors: {
+      ...state.errors,
+      [kind]: {
+        count: count + 1, last: [example, ...last].slice(0, LAST), day, days: [], due: addDays(day, GAPS[0]),
+      },
+    },
+  };
+}
+
+/** Acertou com certeza depois da explicação. Fica corrigido em dois dias diferentes e sai da revisão. */
+export function markFixed(state, kind, day) {
+  const error = state.errors[kind];
+  if (!error || error.days.includes(day)) return state;
+  const days = [...error.days, day];
+  const due = days.length >= MASTERY_DAYS ? null : addDays(day, GAPS[days.length]);
+  return { ...state, errors: { ...state.errors, [kind]: { ...error, days, due } } };
+}
+
+/** Erros por corrigir primeiro, do mais comum para o menos comum. */
+export const commonErrors = (state) => Object.entries(state.errors)
+  .map(([kind, error]) => ({ kind, ...error, fixed: error.days.length >= MASTERY_DAYS }))
+  .sort((a, b) => a.fixed - b.fixed || b.count - a.count || b.day.localeCompare(a.day));
+
 export const markExam = (state, id, points) => ({
   ...state, exams: { ...state.exams, [id]: Math.max(points, state.exams[id] || 0) },
 });
 
 /** Revisão do dia: o que está em atraso há mais tempo, com perguntas e algoritmos misturados. */
-export function reviewQueue(state, day, { skills, cards }, limits = { skills: 2, cards: 4 }) {
+export function reviewQueue(state, day, { skills, cards, errors = [] }, limits = { skills: 2, cards: 4, errors: 1 }) {
   const pick = (group, known, limit) => Object.entries(state[group])
     .filter(([id, { due }]) => due && due <= day && known.includes(id))
     .sort(([, a], [, b]) => Number(Boolean(b.trap)) - Number(Boolean(a.trap)) || a.due.localeCompare(b.due))
@@ -87,7 +120,7 @@ export function reviewQueue(state, day, { skills, cards }, limits = { skills: 2,
     .map(([id]) => ({ kind: group, id }));
   const algorithms = pick('skills', skills, limits.skills);
   const questions = pick('cards', cards, limits.cards);
-  const queue = [];
+  const queue = pick('errors', errors, limits.errors);
   while (algorithms.length || questions.length) {
     queue.push(...questions.splice(0, 2), ...algorithms.splice(0, 1));
   }
@@ -108,6 +141,6 @@ export function mixedSession(questions, practiced, random = Math.random, amount 
 }
 
 export function nextReview(state) {
-  const dates = [...Object.values(state.skills), ...Object.values(state.cards)].map(({ due }) => due).filter(Boolean);
+  const dates = [state.skills, state.cards, state.errors].flatMap(Object.values).map(({ due }) => due).filter(Boolean);
   return dates.sort()[0] || null;
 }

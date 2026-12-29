@@ -116,12 +116,12 @@ async function findUnbalanced(ctx, { placed, key, at }, help) {
     ctx.controls.replaceChildren();
     if (picked === at) return;
     if (picked === undefined) {
-      ctx.miss('Há um nó com fator +2 ou −2. Sobe a partir da chave nova e conta as alturas dos dois lados.');
+      ctx.miss('Há um nó com fator +2 ou −2. Sobe a partir da chave nova e conta as alturas dos dois lados.', 'fator');
     } else {
       const value = factor(find(placed, picked));
       board.note(picked, signed(value), '#ffd35c');
-      if (Math.abs(value) > 1) ctx.miss(`O ${picked} também está com ${signed(value)}, mas roda-se primeiro o mais baixo.`);
-      else ctx.miss(`O ${picked} tem fator ${signed(value)}: está equilibrado.`);
+      if (Math.abs(value) > 1) ctx.miss(`O ${picked} também está com ${signed(value)}, mas roda-se primeiro o mais baixo.`, 'fator');
+      else ctx.miss(`O ${picked} tem fator ${signed(value)}: está equilibrado.`, 'fator');
       await board.shake(picked);
       board.focus(picked);
     }
@@ -136,7 +136,7 @@ async function chooseKind(ctx, { key, at, kind }, help) {
     if (picked === kind) return;
     ctx.miss(picked[0] === outer
       ? `Do ${at} segue-se para a ${SIDE[outer]}, mas depois o ${key} está à ${SIDE[inner]}, não à ${SIDE[picked[1]]}.`
-      : `O lado mais alto do ${at} é o da ${SIDE[outer]}: a primeira letra é ${outer}.`);
+      : `O lado mais alto do ${at} é o da ${SIDE[outer]}: a primeira letra é ${outer}.`, 'rotacao');
   }
 }
 

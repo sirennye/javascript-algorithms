@@ -33,7 +33,7 @@ export default function hanoiPuzzle({ id, title, discs }) {
         const [disc, below] = [stage.top(from), stage.top(to)];
         focus = to;
         if (below < disc) {
-          ctx.miss(`O disco ${disc} não pode ficar em cima do ${below}, que é menor.`);
+          ctx.miss(`O disco ${disc} não pode ficar em cima do ${below}, que é menor.`, 'hanoi');
           await stage.refuse(from);
           focus = from;
         } else {
@@ -47,7 +47,7 @@ export default function hanoiPuzzle({ id, title, discs }) {
     const least = `2${POWERS[discs]} − 1 = ${best}`;
     ctx.controls.replaceChildren();
     if (extra) {
-      ctx.miss(`Fizeste ${history.length} movimentos e o mínimo é ${least}.`);
+      ctx.miss(`Fizeste ${history.length} movimentos e o mínimo é ${least}.`, 'hanoi');
       // Só o mínimo conta para o domínio, por isso um movimento a mais já passa do erro permitido.
       ctx.misses += extra;
     } else ctx.hit(`Fizeste ${history.length} movimentos, o mínimo: ${least}.`);

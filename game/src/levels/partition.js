@@ -127,7 +127,7 @@ async function play(ctx, input, { help }) {
     const value = array[from];
     const before = board.blocks.get(value).tint;
     board.stopPicking();
-    ctx.miss(text);
+    ctx.miss(text, 'particao');
     board.tint(value, 'bad');
     await memory.swap(from, to);
     await board.wait(1100);
@@ -147,14 +147,14 @@ async function play(ctx, input, { help }) {
       found = index === from;
       if (!found) {
         if (index < step) {
-          ctx.miss(`O ${picked} já está na zona dos ≤ ${pivot}.`);
+          ctx.miss(`O ${picked} já está na zona dos ≤ ${pivot}.`, 'particao');
           await board.shake(picked);
         } else if (picked > pivot) {
           await tryWrong(index, step, `Assim, o ${picked} entrava na zona dos ≤ ${pivot}. Como ${picked} > ${pivot}, o j passa sem trocar.`);
         } else if (index === end) {
           await tryWrong(index, step, 'Assim, o pivô saía do fim antes do tempo. Ainda há valores ≤ pivô que o j não viu.');
         } else {
-          ctx.miss(`${picked} ≤ ${pivot}, mas o j encontra primeiro outro valor ≤ ${pivot}, mais à esquerda.`);
+          ctx.miss(`${picked} ≤ ${pivot}, mas o j encontra primeiro outro valor ≤ ${pivot}, mais à esquerda.`, 'particao');
           await board.shake(picked);
         }
         board.focus(picked);

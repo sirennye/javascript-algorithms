@@ -1,12 +1,15 @@
 import bank from '../data/perguntas-aed.json';
+import { ERRORS } from '../data/erros';
 import { EXPLAIN } from '../data/explicar';
 import { CODE, codeId } from '../data/codigo';
+import { shuffle } from '../engine/exam';
 import { mixedSession, nextReview, reviewQueue } from '../engine/study';
 import { STUDY_LEVELS } from '../worlds';
 import { buildCode } from './codeView';
 import { h } from './dom';
+import { lastMistakes, mistakeText, openMistakes } from './mistakesView';
 import {
-  saveCard, saveSolo, status, study, today,
+  saveCard, saveFixed, saveSolo, status, study, today,
 } from './progress';
 import { askQuestion } from './question';
 import { shell } from './shell';
@@ -16,10 +19,26 @@ const questions = new Map([...bank.perguntas, ...Object.values(EXPLAIN).flat()].
 const codes = new Map(Object.entries(CODE).map(([level, variants]) => [codeId(level), variants]));
 
 export const todayQueue = () => reviewQueue(study(), today(), {
-  skills: STUDY_LEVELS.map(({ id }) => id), cards: [...questions.keys(), ...codes.keys()],
+  skills: STUDY_LEVELS.map(({ id }) => id), cards: [...questions.keys(), ...codes.keys()], errors: Object.keys(ERRORS),
 });
 
 const niceDay = (day) => new Intl.DateTimeFormat('pt-PT', { day: 'numeric', month: 'long' }).format(new Date(`${day}T12:00`));
+
+/** Pergunta para tentar outra vez: de preferência uma que não seja a que se falhou. */
+function retryOf(kind) {
+  const { ask, puzzle } = ERRORS[kind];
+  if (puzzle) return codeId(puzzle);
+  const missed = study().errors[kind].last.map(({ id }) => id);
+  const fresh = ask.filter((id) => !missed.includes(id));
+  return shuffle(fresh.length ? fresh : ask)[0];
+}
+
+/** Escolhe já as perguntas de repetição, para nenhuma aparecer duas vezes na mesma revisão. */
+function withRetries(queue) {
+  const full = queue.map((item) => (item.kind === 'errors' ? { ...item, retry: retryOf(item.id) } : item));
+  const retries = full.map(({ retry }) => retry);
+  return full.filter(({ kind, id }) => kind !== 'cards' || !retries.includes(id));
+}
 
 const training = () => [h('a', { class: 'main', href: '#treino' }, 'Fazer um treino misturado'), h('a', { class: 'plain', href: '#' }, 'Voltar ao mapa')];
 
@@ -27,17 +46,32 @@ const training = () => [h('a', { class: 'main', href: '#treino' }, 'Fazer um tre
 function sessionView(title, queue, cardText, end) {
   const { nodes, ctx } = shell({ title, back: '#', backText: 'Voltar ao mapa' });
 
-  const askCard = async (id, nextText) => {
+  const askCard = async (id, nextText, heading = cardText) => {
     ctx.view.hidden = true;
     if (codes.has(id)) {
-      const won = await buildCode(ctx, codes.get(id)) <= 1;
+      const won = await buildCode(ctx, codes.get(id), id.replace('codigo-', '')) <= 1;
       saveCard(id, won);
       await ctx.choose(nextText);
       return { right: won, sure: null };
     }
-    ctx.ask(...cardText);
-    const answer = await askQuestion(ctx.extra, questions.get(id), nextText);
-    saveCard(id, answer.right, answer.sure);
+    ctx.ask(...heading);
+    return askQuestion(ctx.extra, questions.get(id), nextText);
+  };
+
+  /** Primeiro o que se respondeu, depois a explicação, e por fim outra tentativa. */
+  const explainError = async ({ id, retry }, nextText) => {
+    ctx.view.hidden = true;
+    ctx.ask(ERRORS[id].name, 'Olha para o que aconteceu. Consegues dizer onde está o erro antes de leres a explicação?');
+    ctx.extra.replaceChildren(h('div', { class: 'mistake' }, lastMistakes(id, false)));
+    await ctx.choose('Explica-me o erro');
+    ctx.ask(ERRORS[id].name);
+    ctx.extra.replaceChildren(h('div', { class: 'mistake' }, lastMistakes(id, true), ...mistakeText(id)));
+    ctx.focusTitle();
+    await ctx.choose('Tentar outra vez');
+    ctx.say('');
+    const { count: before } = study().errors[id];
+    const answer = await askCard(retry, nextText, ['Agora sem o erro', 'Responde de memória, sem voltar à explicação.']);
+    if (answer.right && answer.sure !== false && study().errors[id].count === before) saveFixed(id);
     return answer;
   };
 
@@ -51,7 +85,9 @@ function sessionView(title, queue, cardText, end) {
       ctx.code(null);
       ctx.audible(false);
       ctx.phases.replaceChildren(h('p', { class: 'note' }, `${at + 1} de ${queue.length}`));
-      if (kind === 'cards') {
+      if (kind === 'errors') {
+        results.push(await explainError(queue[at], nextText));
+      } else if (kind === 'cards') {
         results.push(await askCard(id, nextText));
       } else {
         const level = STUDY_LEVELS.find((item) => item.id === id);
@@ -80,7 +116,7 @@ const count = (results) => results.filter(({ right }) => right).length;
 
 /** Revisão do dia: o que falhaste ou acertaste com dúvidas, e algoritmos sem pistas. */
 export function reviewView() {
-  const queue = todayQueue();
+  const queue = withRetries(todayQueue());
   return sessionView('Revisão do dia', queue, ['Uma que ainda não está segura', 'Responde de memória, sem consultar.'], (results) => {
     const next = nextReview(study());
     return {
@@ -89,6 +125,16 @@ export function reviewView() {
       links: training(),
     };
   });
+}
+
+/** Revisão dos erros mais comuns, cada um explicado e com outra tentativa. */
+export function mistakesReview() {
+  const queue = withRetries(openMistakes().slice(0, 3).map(({ kind }) => ({ kind: 'errors', id: kind })));
+  return sessionView('Rever os teus erros', queue, [], (results) => ({
+    text: queue.length ? `Erros revistos: acertaste ${count(results)} de ${queue.length}` : 'Não tens erros por corrigir',
+    more: queue.length ? 'Para um erro ficar corrigido, tens de acertar com certeza noutro dia também. Ele volta na revisão.' : 'Os erros que fizeres aparecem aqui, explicados.',
+    links: [h('a', { class: 'main', href: '#erros' }, 'Ver todos os teus erros'), h('a', { class: 'plain', href: '#' }, 'Voltar ao mapa')],
+  }));
 }
 
 /** Treino misturado: temas baralhados, sem dizer de que tema é cada pergunta. */

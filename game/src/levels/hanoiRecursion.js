@@ -109,7 +109,7 @@ async function play(ctx, input, { help }) {
       focus = to;
       step += 1;
     } else {
-      ctx.miss(`Não é o disco ${stage.top(move.from)} para ${move.to}. Neste momento a recursão está a resolver hanoi(${parent.n}) de ${parent.from} para ${parent.to}.`);
+      ctx.miss(`Não é o disco ${stage.top(move.from)} para ${move.to}. Neste momento a recursão está a resolver hanoi(${parent.n}) de ${parent.from} para ${parent.to}.`, 'chamadas');
       if (help === 1) await stage.calls(stack.slice(0, -1).map(callText));
       await stage.refuse(move.from);
       focus = move.from;

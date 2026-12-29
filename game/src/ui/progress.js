@@ -1,5 +1,7 @@
+import { errorOf } from '../data/erros';
+import { answerText } from '../engine/exam';
 import {
-  dayText, emptyState, markCard, markExam, markPracticed, markSeen, markSolo, statusOf,
+  dayText, emptyState, markCard, markError, markExam, markFixed, markPracticed, markSeen, markSolo, statusOf,
 } from '../engine/study';
 
 /** Progresso guardado neste navegador. O jogo funciona mesmo sem armazenamento. */
@@ -31,6 +33,14 @@ export const saveSeen = (id) => save(markSeen(state, id));
 export const savePracticed = (id) => save(markPracticed(state, id));
 export const saveSolo = (id, won) => save(markSolo(state, id, won, today()));
 export const saveCard = (id, right, sure) => save(markCard(state, id, right, today(), sure));
+export const saveError = (kind, example) => save(markError(state, kind, example, today()));
+export const saveFixed = (kind) => save(markFixed(state, kind, today()));
+
+/** Guarda a resposta a uma pergunta e, se estiver errada, o tipo de erro e o que se respondeu. */
+export function saveAnswer(question, answer, right, sure) {
+  saveCard(question.id, right, sure);
+  if (!right && answer !== '') saveError(errorOf(question.id), { id: question.id, given: answerText(question, answer) });
+}
 export const saveExam = (id, points) => save(markExam(state, id, points));
 
 /** Os exames usam os mesmos quatro estados: 35% é o mínimo do teste e 90% já é domínio. */

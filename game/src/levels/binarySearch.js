@@ -134,12 +134,12 @@ async function play(ctx, input, { help }) {
     const index = ids.indexOf(picked);
     if (!steps[step]) {
       if (!picked) break;
-      ctx.miss(`Já não há elementos entre l e r: l = ${l} e r = ${r}.`);
+      ctx.miss(`Já não há elementos entre l e r: l = ${l} e r = ${r}.`, 'meio');
       await board.shake(picked);
     } else if (!picked) {
-      ctx.miss(`Ainda há elementos por ver entre l = ${l} e r = ${r}, por isso a pesquisa continua.`);
+      ctx.miss(`Ainda há elementos por ver entre l = ${l} e r = ${r}, por isso a pesquisa continua.`, 'meio');
     } else if (index !== m) {
-      ctx.miss(`O meio é m = (${l} + ${r}) // 2 = ${m}, e não ${index}.`);
+      ctx.miss(`O meio é m = (${l} + ${r}) // 2 = ${m}, e não ${index}.`, 'meio');
       const before = board.blocks.get(picked).tint;
       board.tint(picked, 'bad');
       await board.shake(picked);

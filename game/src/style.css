@@ -189,6 +189,25 @@ thead th { color: var(--suave); font-weight: 400; font-size: 15px; }
 .recall { display: grid; gap: 14px; justify-items: start; }
 .recall .question { width: 100%; }
 
+/* Erros mais comuns */
+.mistakes { display: grid; margin-top: 28px; }
+.mistakes details { border-top: 1px solid var(--pista); }
+.mistakes summary { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: baseline; padding: 16px 8px; cursor: pointer; }
+.mistakes summary:hover { background: var(--placa); }
+.mistakes summary b { font-size: 19px; font-weight: 600; flex: 1 1 240px; }
+.mistake { display: grid; gap: 16px; max-width: 800px; padding: 0 8px 28px; }
+.extra > .mistake { padding: 0; }
+.mistake h2 { font-size: 19px; margin-bottom: 4px; }
+.mistake .yours { padding: 14px 18px; background: var(--fundo); border-radius: 6px; display: grid; gap: 6px; overflow-wrap: anywhere; }
+.mistake .example { display: grid; gap: 4px; }
+.mistake .example + * { border-top: 1px solid var(--pista); padding-top: 12px; margin-top: 6px; }
+.mistake .given b { color: var(--coral); }
+.mistake .expected b { color: var(--menta); }
+.mistake .film { width: 100%; }
+/* Na revisão, o botão para avançar vem depois da explicação. */
+.stage:has(.extra > .mistake) { display: flex; flex-direction: column; }
+.stage:has(.extra > .mistake) .controls { order: 1; }
+
 /* Montar o código: o programa enche-se com as linhas do monte. */
 .builder { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(12px, 2vw, 28px); align-items: start; }
 .builder:not(:has(.pool)) { grid-template-columns: minmax(0, 800px); }

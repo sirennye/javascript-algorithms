@@ -2,6 +2,7 @@ import { answerText, isCorrect, pickQuestions } from '../engine/exam';
 import { filmPlayer } from '../anim/player';
 import { filmOf } from '../anim/scenes';
 import { h } from './dom';
+import { saveAnswer } from './progress';
 
 const HINTS = {
   sequencia: 'Escreve os valores por ordem, separados por vírgulas.',
@@ -54,7 +55,7 @@ const CALIBRATION = {
 /**
  * Uma pergunta com correção imediata, em que se diz se há certeza.
  * Com `explain`, pede primeiro a resposta por palavras próprias.
- * Resolve com { right, sure } quando se avança.
+ * Guarda a resposta. Resolve com { right, sure } quando se avança.
  */
 export async function askQuestion(parent, original, nextText, { explain = false } = {}) {
   const words = explain ? await ownWords(parent, original) : '';
@@ -83,6 +84,7 @@ export async function askQuestion(parent, original, nextText, { explain = false 
       }
       right = isCorrect(question, answer);
       sure = !(event.submitter && event.submitter.value === 'nao');
+      saveAnswer(question, answer, right, sure);
       film.play('solve');
       verdict.className = `verdict ${right ? 'hit' : 'miss'}`;
       verdict.replaceChildren(

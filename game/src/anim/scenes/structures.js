@@ -1,13 +1,10 @@
+import {
+  WALKS, avlInsert, factor, insert,
+} from '../../engine/tree';
+
 const range = (size, make = (index) => index) => Array.from({ length: size }, (_, index) => make(index));
 
-function insert(root, key) {
-  if (!root) return { key };
-  const side = key < root.key ? 'left' : 'right';
-  return { ...root, [side]: insert(root[side], key) };
-}
 const KEYS = [50, 30, 70, 20, 40, 60, 80, 35];
-const PRE = (node) => (node ? [node.key, ...PRE(node.left), ...PRE(node.right)] : []);
-const POST = (node) => (node ? [...POST(node.left), ...POST(node.right), node.key] : []);
 
 /** Pergunta: as chaves por inserir. Solução: a árvore a crescer. Devolve a raiz. */
 function growBst(film, question) {
@@ -43,15 +40,8 @@ const walkBst = (walk, question, end) => ({
   },
 });
 
-const height = (node) => (node ? 1 + Math.max(height(node.left), height(node.right)) : 0);
-const balance = (node) => height(node.left) - height(node.right);
-const rotate = {
-  right: (node) => ({ ...node.left, right: { ...node, left: node.left.right } }),
-  left: (node) => ({ ...node.right, left: { ...node, right: node.right.left } }),
-};
-
-/** Insere numa AVL e conta cada rotação: show(árvore inteira, texto, chave destacada). */
-function insertAvl(film, root, key, options) {
+/** Insere numa AVL e mostra cada rotação. Devolve { tree, kind }. */
+function growAvl(film, root, key, options) {
   const show = (tree, text, mark, ms) => {
     film.tree(tree, options);
     [...film.items.keys()].filter((id) => /^n\d+$/.test(id)).forEach((id) => film.tone('base', id));
@@ -59,42 +49,18 @@ function insertAvl(film, root, key, options) {
     else film.tone('low', `n${key}`);
     film.shot(text, ms);
   };
-  let tree = insert(root, key);
-  show(tree, `Insere ${key}.`, undefined, 1200);
-  // Procura, de baixo para cima, o primeiro nó desequilibrado no caminho da chave.
-  const path = [];
-  for (let node = tree; node && node.key !== key; node = key < node.key ? node.left : node.right) path.push(node.key);
-  const change = (node, target, make) => {
-    if (!node) return node;
-    if (node.key === target) return make(node);
-    return target < node.key
-      ? { ...node, left: change(node.left, target, make) } : { ...node, right: change(node.right, target, make) };
-  };
-  const find = (node, target) => {
-    if (node.key === target) return node;
-    return find(target < node.key ? node.left : node.right, target);
-  };
-  const names = [];
-  path.reverse().forEach((target) => {
-    const node = find(tree, target);
-    const factor = balance(node);
-    if (Math.abs(factor) < 2) return;
-    const outer = factor > 0 ? 'left' : 'right';
-    const other = factor > 0 ? 'right' : 'left';
-    const child = node[outer];
-    const double = key < child.key === (outer === 'right');
-    const letter = { left: 'L', right: 'R' };
-    names.push(letter[outer] + letter[double ? other : outer]);
-    show(tree, `O ${target} ficou com fator ${factor > 0 ? '+2' : '−2'}. É o caso ${names.at(-1)}.`, target, 1900);
-    const word = { left: 'esquerda', right: 'direita' };
-    if (double) {
-      tree = change(tree, child.key, rotate[outer]);
-      show(tree, `Primeiro roda o ${child.key} para a ${word[outer]}.`, child.key, 1800);
-    }
-    tree = change(tree, target, rotate[other]);
-    show(tree, `${double ? 'Depois roda' : 'Roda'} o ${target} para a ${word[other]}.`, target, 1800);
-  });
-  return { tree, names };
+  const {
+    placed, root: tree, at, child, kind, stages,
+  } = avlInsert(root, key);
+  show(placed, `Insere ${key}.`, undefined, 1200);
+  if (!kind) return { tree };
+  const word = { L: 'esquerda', R: 'direita' };
+  const [outer, inner] = kind;
+  show(placed, `O ${at} ficou com fator ${outer === 'L' ? '+2' : '−2'}. É o caso ${kind}.`, at, 1900);
+  const back = word[outer === 'L' ? 'R' : 'L'];
+  if (inner !== outer) show(stages[0], `Primeiro roda o ${child} para a ${word[outer]}.`, child, 1800);
+  show(tree, `${inner !== outer ? 'Depois roda' : 'Roda'} o ${at} para a ${back}.`, at, 1800);
+  return { tree, kind };
 }
 
 /** Heap como array em cima e árvore em baixo, sempre com os mesmos valores. */
@@ -242,8 +208,8 @@ export default {
       film.shot('pop() tira o do fim. Ninguém teve de se deslocar: O(1).', 2400);
     },
   },
-  'bst-01': walkBst(PRE, 'Vão formar uma árvore. Como a percorres em pré-ordem?', 'Pré-ordem: raiz, esquerda, direita.'),
-  'bst-02': walkBst(POST, 'Vão formar uma árvore. Como a percorres em pós-ordem?', 'Pós-ordem: esquerda, direita, raiz.'),
+  'bst-01': walkBst(WALKS.pre, 'Vão formar uma árvore. Como a percorres em pré-ordem?', 'Pré-ordem: raiz, esquerda, direita.'),
+  'bst-02': walkBst(WALKS.post, 'Vão formar uma árvore. Como a percorres em pós-ordem?', 'Pós-ordem: esquerda, direita, raiz.'),
   'bst-03': {
     height: 270,
     draw(film) {
@@ -275,13 +241,13 @@ export default {
       film.shot('Quando é que a árvore se desequilibra?');
       film.answer();
       let tree = null;
-      let names = [];
+      let kind;
       keys.forEach((key, index) => {
         film.drop(ids[index]);
-        ({ tree, names } = insertAvl(film, tree, key, { y: 85, dy: 58 }));
+        ({ tree, kind } = growAvl(film, tree, key, { y: 85, dy: 58 }));
       });
-      film.shot(`Rotação ${names[0]}. Fica 20 com os filhos 10 e 30.`, 2400);
-      return names[0];
+      film.shot(`Rotação ${kind}. Fica 20 com os filhos 10 e 30.`, 2400);
+      return kind;
     },
   },
   'avl-02': {
@@ -296,7 +262,7 @@ export default {
       let tree = null;
       keys.forEach((key, index) => {
         film.drop(ids[index]);
-        ({ tree } = insertAvl(film, tree, key, { y: 85, dy: 54 }));
+        ({ tree } = growAvl(film, tree, key, { y: 85, dy: 54 }));
       });
       film.tone('base', keys.map((key) => `n${key}`));
       film.tone('pivot', `n${tree.key}`);
@@ -310,9 +276,9 @@ export default {
       const factors = (root) => {
         const visit = (node) => {
           if (!node) return;
-          const factor = balance(node);
+          const value = factor(node);
           film.put(`n${node.key}`, {
-            sub: `${factor > 0 ? '+' : ''}${factor}`.replace('-', '−'), tone: Math.abs(factor) > 1 ? 'high' : 'low',
+            sub: `${value > 0 ? '+' : ''}${value}`.replace('-', '−'), tone: Math.abs(value) > 1 ? 'high' : 'low',
           });
           visit(node.left);
           visit(node.right);

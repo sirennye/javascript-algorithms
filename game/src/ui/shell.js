@@ -94,6 +94,14 @@ export function shell({ title, back, backText }) {
         buttons[0].focus({ preventScroll: true });
       });
     },
+    /** Respostas em botões, todas com o mesmo peso. Resolve com o texto da escolhida. */
+    options(...names) {
+      return new Promise((resolve) => {
+        controls.replaceChildren(...names.map((name) => h('button', {
+          type: 'button', class: 'plain', onclick: () => { controls.replaceChildren(); resolve(name); },
+        }, name)));
+      });
+    },
     phases,
     view,
     extra,

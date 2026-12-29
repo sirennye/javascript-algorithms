@@ -1,7 +1,8 @@
 import {
   BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, Group,
   InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, PCFShadowMap,
-  PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, ShadowMaterial, SRGBColorSpace, Vector3, WebGLRenderer,
+  PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, ShadowMaterial, SphereGeometry,
+  SRGBColorSpace, Vector3, WebGLRenderer,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -24,14 +25,19 @@ const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 
 const textures = new Map();
 function textTexture(text, {
-  color = '#fff', size = 150, width = 256, height = 256,
+  color = '#fff', size = 150, width = 256, height = 256, disc,
 } = {}) {
-  const key = [text, color, size, width, height].join('|');
+  const key = [text, color, size, width, height, disc].join('|');
   if (textures.has(key)) return textures.get(key);
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   const pen = canvas.getContext('2d');
+  if (disc) {
+    pen.fillStyle = disc;
+    pen.arc(width / 2, height / 2, width / 2 - 4, 0, Math.PI * 2);
+    pen.fill();
+  }
   pen.fillStyle = color;
   pen.font = `700 ${size}px Lexend, sans-serif`;
   pen.textAlign = 'center';
@@ -134,6 +140,8 @@ class Board {
     this.layer.replaceChildren();
     this.blocks = new Map();
     this.pointers = new Map();
+    this.rods = new Map();
+    this.light = null;
     this.spots = [];
     this.picked = null;
     this.draw();
@@ -201,6 +209,7 @@ class Board {
         else over.push(tween.done);
       });
       this.last = this.tweens.length ? now : 0;
+      this.placeRods();
       if (this.renderer) this.renderer.render(this.scene, this.camera);
       this.placeSpots();
       over.forEach((done) => done());
@@ -355,21 +364,22 @@ class Board {
   }
 
   /** Bloco com um valor; a altura é o valor. */
-  block(id, value, { x, z = 0 }, { rise = 0.22 } = {}) {
-    const height = 0.6 + value * rise;
-    const material = solid(TINTS.base, { roughness: 0.2 });
+  block(id, value, { x, y = 0, z = 0 }, { rise = 0.22, height = 0.6 + value * rise, ghost = false } = {}) {
+    const tint = ghost ? 'pivot' : 'base';
+    const material = solid(TINTS[tint], { roughness: 0.2, transparent: ghost, opacity: ghost ? 0.7 : 1 });
     const body = rounded(1, height, 1, material, 0.12);
+    body.castShadow = !ghost;
     body.position.y = height / 2 + 0.1;
-    const number = sticker(textTexture(value, { color: '#08372a', size: 170 }), 0.84, 0.84);
-    number.position.set(0, height - 0.34, 0.51);
+    const number = sticker(textTexture(value, { color: '#08372a', size: ghost ? 230 : 170 }), 0.84, 0.84);
+    number.position.set(0, height - (height > 1 ? 0.34 : 0.4), 0.51);
     const group = new Group();
     group.add(body, number);
-    group.position.set(x, 0, z);
+    group.position.set(x, y, z);
     this.world.add(group);
     const button = h('button', { type: 'button', class: 'spot', 'data-value': value }, h('span', {}, String(value)));
     button.disabled = true;
     const block = {
-      id, value, height, group, material, button, tint: 'base',
+      id, value, height, group, material, button, tint,
     };
     button.addEventListener('click', () => {
       const answer = this.picked;
@@ -386,8 +396,93 @@ class Board {
     this.blocks.set(id, block);
     this.spot(button, () => {
       const { x: px, y: py, z: pz } = group.position;
-      return [-0.72, 0.72].flatMap((dx) => [0, height + 0.1].map((y) => [px + dx, py + y, pz + 0.5]));
+      return [-0.72, 0.72].flatMap((dx) => [0, height + 0.1].map((dy) => [px + dx, py + dy, pz + 0.5]));
     });
+  }
+
+  /** Tira um bloco da cena. */
+  async remove(id) {
+    const { group, button } = this.blocks.get(id);
+    this.blocks.delete(id);
+    this.spots = this.spots.filter(({ element }) => element !== button);
+    button.remove();
+    await this.tween(calm.matches ? 1 : 220, (t) => group.scale.setScalar(1 - t * 0.98));
+    group.removeFromParent();
+  }
+
+  /** Etiqueta redonda no canto de um bloco, ou nada com ''. */
+  note(id, text, color = '#ffffff') {
+    const block = this.blocks.get(id);
+    if (block.note) block.note.removeFromParent();
+    block.note = null;
+    if (text) {
+      block.note = sticker(textTexture(text, { color, size: 130, disc: '#04261b' }), 0.56, 0.56);
+      block.note.position.set(0.5, block.height + 0.06, 0.56);
+      block.group.add(block.note);
+    }
+    this.draw();
+  }
+
+  /** Ramos de uma árvore: pares [filho, pai]. Um ramo que muda de pai desliza até ao novo. */
+  branches(pairs) {
+    const wanted = new Map(pairs);
+    this.rods.forEach(({ mesh }, child) => {
+      if (wanted.has(child)) return;
+      mesh.removeFromParent();
+      this.rods.delete(child);
+    });
+    wanted.forEach((parent, child) => {
+      const old = this.rods.get(child);
+      if (old && old.parent === parent) return;
+      const rod = old || { mesh: new Mesh(new CylinderGeometry(0.08, 0.08, 1, 16), solid(GOLD.color, GOLD)) };
+      rod.from = old ? old.end.clone() : this.blocks.get(child).group.position.clone();
+      rod.end = rod.from.clone();
+      Object.assign(rod, { parent, grown: 0 });
+      if (!old) {
+        rod.mesh.castShadow = true;
+        this.rods.set(child, rod);
+        this.world.add(rod.mesh);
+      }
+      this.tween(calm.matches ? 1 : 520, (t) => { rod.grown = ease(t); });
+    });
+    this.draw();
+  }
+
+  /** Acende ou apaga o ramo que liga este nó ao pai. */
+  lit(child, on) {
+    const rod = this.rods.get(child);
+    if (!rod) return;
+    rod.mesh.material.emissive.set(on ? '#ffb000' : '#000000');
+    this.draw();
+  }
+
+  placeRods() {
+    const up = new Vector3(0, 1, 0);
+    this.rods.forEach((rod, child) => {
+      if (!this.blocks.has(child) || !this.blocks.has(rod.parent)) return;
+      const start = this.blocks.get(child).group.position;
+      rod.end.lerpVectors(rod.from, this.blocks.get(rod.parent).group.position, rod.grown);
+      const line = rod.end.clone().sub(start);
+      const length = Math.max(0.01, line.length());
+      rod.mesh.position.copy(start).addScaledVector(line, 0.5);
+      rod.mesh.position.y += 0.6;
+      rod.mesh.quaternion.setFromUnitVectors(up, line.divideScalar(length));
+      rod.mesh.scale.set(1, length, 1);
+    });
+  }
+
+  /** Luz que percorre a árvore. */
+  spark({ x, y, z = 0.9 }, ms = 320) {
+    if (!this.light) {
+      this.light = new Mesh(new SphereGeometry(0.2, 24, 16), new MeshBasicMaterial({ color: '#ffd35c' }));
+      this.light.position.set(x, y, z);
+      this.world.add(this.light);
+      this.draw();
+      return Promise.resolve();
+    }
+    const from = this.light.position.clone();
+    const to = new Vector3(x, y, z);
+    return this.tween(calm.matches ? 1 : ms, (t) => this.light.position.lerpVectors(from, to, ease(t)));
   }
 
   label(id, text) {

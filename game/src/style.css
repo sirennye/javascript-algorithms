@@ -110,7 +110,7 @@ progress::-moz-progress-bar { background: var(--ouro); }
 .play { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 370px); gap: clamp(16px, 2.5vw, 40px); align-items: start; margin-top: 8px; }
 .play:has(.side:empty) { grid-template-columns: minmax(0, 1fr); }
 .side:empty { display: none; }
-.stage .view { height: clamp(290px, 50svh, 520px); }
+.stage .view { height: clamp(290px, 54svh, 580px); }
 .controls { margin-top: 14px; min-height: 48px; }
 .controls:empty { min-height: 0; margin: 0; }
 .feedback { min-height: 3.6em; margin-top: 8px; padding: 10px 16px; font-weight: 600; border-radius: 6px; background: var(--fundo); }
@@ -177,7 +177,7 @@ progress::-moz-progress-bar { background: var(--ouro); }
 .exam .feedback:empty { display: none; }
 fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
 .option { display: flex; gap: 14px; align-items: center; min-height: 52px; padding: 10px 16px; border: 2px solid #7fa899; border-radius: 6px; cursor: pointer; }
-.option:hover { background: var(--bloco); }
+.option:hover:not(:has(:disabled)) { background: var(--bloco); }
 .option:has(:checked) { background: #fff0c2; border-color: var(--tinta); }
 .option input { width: 20px; height: 20px; flex: none; accent-color: var(--placa); }
 .written { display: grid; gap: 8px; }

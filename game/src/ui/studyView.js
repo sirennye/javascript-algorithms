@@ -39,7 +39,7 @@ export function studyView({ world, level }) {
       ctx.code(level.code);
       ctx.ask(level.watch, 'Vê uma vez até ao fim. Podes pausar e avançar passo a passo.');
       ctx.player();
-      await level.demo(ctx, level.guided[0].make());
+      await level.demo(ctx, (level.watchInput || level.guided[0].make)());
       saveSeen(level.id);
       return (await ctx.choose('Agora prevejo eu', 'Ver outra vez')) ? 'ver' : 'prever';
     },

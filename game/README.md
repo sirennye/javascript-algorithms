@@ -18,5 +18,6 @@ npm run game:lint
 - `src/levels/partition.js`, `mergeSort.js` e `race.js` têm `play(ctx, input, { help })` e, se houver fase Ver, `demo(ctx, input)`. Os níveis de Recursão ainda usam a moldura 2D de `src/ui/levelView.js`.
 - `src/anim/scenes/` tem uma animação por pergunta, pelo id. Tudo o que vem antes de `film.answer()` aparece com a pergunta, por isso não pode revelar a resposta; o resto é a solução. Quando `draw` devolve um resultado, os testes comparam-no com a resposta do banco. Uma pergunta nova precisa de uma cena nova.
 - `src/anim/film.js` descreve os planos e `src/anim/player.js` mostra-os em SVG.
+- `src/engine/tree.js` tem as árvores (BST, AVL, percursos) e `src/levels/treeStage.js` põe-nas de pé na cena 3D. São a base de `bst.js`, `walks.js` e `avl.js`.
 - `src/data/explicar.js` tem as perguntas da fase Explicar.
 - `src/worlds.js` junta os níveis e os temas do exame em mundos. Os níveis em `STUDY_LEVELS` entram na revisão do dia.

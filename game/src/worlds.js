@@ -4,9 +4,14 @@ import binarySearch from './levels/binarySearch';
 import partition from './levels/partition';
 import mergeSort from './levels/mergeSort';
 import race from './levels/race';
+import bst from './levels/bst';
+import walks from './levels/walks';
+import avl from './levels/avl';
 
 /** Níveis com as fases de estudo e cena 3D. São os que entram na revisão do dia. */
-export const STUDY_LEVELS = [partition, mergeSort, race];
+const SORTING = [partition, mergeSort, race];
+const TREES = [bst, walks, avl];
+export const STUDY_LEVELS = [...SORTING, ...TREES];
 
 /** Os mundos seguem a ordem das aulas. Os que não têm níveis já têm exame. */
 export const WORLDS = [
@@ -27,7 +32,7 @@ export const WORLDS = [
     ],
   },
   {
-    id: 3, chip: 'Ordenação', name: 'Ordenação', weeks: 'Semana 4', themes: ['ordenação'], levels: STUDY_LEVELS,
+    id: 3, chip: 'Ordenação', name: 'Ordenação', weeks: 'Semana 4', themes: ['ordenação'], levels: SORTING,
   },
   {
     id: 4, chip: 'Listas\nligadas', name: 'Listas ligadas', weeks: 'Semana 5', themes: ['listas'], levels: [],
@@ -36,7 +41,7 @@ export const WORLDS = [
     id: 5, chip: 'Pilhas\ne filas', name: 'Pilhas e filas', weeks: 'Semana 8', themes: ['pilhas e filas'], levels: [],
   },
   {
-    id: 6, chip: 'BST e AVL', name: 'BST e AVL', weeks: 'Semanas 6 e 7', themes: ['BST', 'AVL'], levels: [],
+    id: 6, chip: 'BST e AVL', name: 'BST e AVL', weeks: 'Semanas 6 e 7', themes: ['BST', 'AVL'], levels: TREES,
   },
   {
     id: 7, chip: 'Heaps', name: 'Heaps', weeks: 'Semana 8', themes: ['heaps'], levels: [],

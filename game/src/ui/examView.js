@@ -6,16 +6,28 @@ import { h } from './dom';
 import { saveCard, saveExam } from './progress';
 import { answerField, questionFilm } from './question';
 
-/** Botão que se troca pela solução animada. Só cria a animação quando é pedida. */
-function solution(question) {
-  const button = h('button', { type: 'button', class: 'plain' }, 'Ver a solução animada');
-  button.addEventListener('click', () => {
+/** Pergunta corrigida, fechada numa linha. A explicação e a animação só se criam ao abrir. */
+function corrected(question, answer, right, number) {
+  const body = h('div', { class: 'why' });
+  const element = h('details', { class: right ? 'right' : 'wrong' }, [
+    h('summary', {}, [
+      h('span', { class: 'enunciado' }, `${number}. ${question.enunciado}`),
+      right ? null : h('span', { class: 'fix' }, h('b', {}, 'Resposta certa: '), answerText(question, question.resposta)),
+    ]),
+    body,
+  ]);
+  element.addEventListener('toggle', () => {
+    if (!element.open || body.childElementCount) return;
     const film = questionFilm(question);
-    button.replaceWith(film.element);
+    body.append(
+      right ? '' : h('p', {}, h('b', {}, 'A tua resposta: '), answerText(question, answer)),
+      h('p', {}, question.explicacao),
+      film.element,
+      h('p', { class: 'note' }, question.fonte),
+    );
     film.play('solve');
-    film.element.querySelector('button').focus({ preventScroll: true });
   });
-  return button;
+  return element;
 }
 
 /** Exame de um mundo, ou exame geral quando world é undefined. */
@@ -42,20 +54,30 @@ export function examView(world) {
       fresh[1].querySelector('h1').focus();
     });
     const title = h('h1', { tabindex: -1 }, `${points.toLocaleString('pt-PT')} em 16 valores`);
+    const items = questions.map((question, index) => corrected(question, answers[index], marks[index], index + 1));
+    // O exame como um array: cada casa é uma pergunta e abre a sua correção.
+    const score = h('div', { class: 'score', role: 'group', 'aria-label': 'Perguntas do exame' }, marks.map((right, index) => h('button', {
+      type: 'button',
+      class: right ? 'right' : 'wrong',
+      style: `--n:${index}`,
+      'aria-label': `Pergunta ${index + 1}, ${right ? 'certa' : 'errada'}`,
+      onclick: () => {
+        items[index].open = true;
+        items[index].querySelector('summary').focus({ preventScroll: true });
+        items[index].scrollIntoView({ block: 'start' });
+      },
+    }, String(index + 1))));
     main.replaceChildren(
       h('section', { class: 'result' }, [
         title,
-        h('p', {}, `Acertaste ${correct} de ${questions.length}. ${passed ? 'Passaste o mínimo de 35%.' : 'O mínimo do teste é 35%. Revê as respostas em baixo e tenta outra vez.'}${correct < questions.length ? ' As que falhaste voltam na revisão de amanhã.' : ''}`),
+        score,
+        h('p', {}, `Acertaste ${correct} de ${questions.length}. ${passed ? 'Passaste o mínimo de 35%.' : 'O mínimo do teste é 35%. Abre as que falhaste e tenta outra vez.'}${correct < questions.length ? ' As que falhaste voltam na revisão de amanhã.' : ''}`),
         h('div', { class: 'row' }, again, h('a', { class: 'plain', href: back }, 'Voltar')),
       ]),
-      h('ol', { class: 'review' }, questions.map((question, index) => h('li', { class: marks[index] ? 'right' : 'wrong' }, [
-        h('p', { class: 'enunciado' }, question.enunciado),
-        h('p', {}, h('b', {}, marks[index] ? 'Certa: ' : 'A tua resposta: '), answerText(question, answers[index])),
-        marks[index] ? null : h('p', {}, h('b', {}, 'Resposta certa: '), answerText(question, question.resposta)),
-        h('p', {}, question.explicacao),
-        solution(question),
-        h('p', { class: 'note' }, question.fonte),
-      ]))),
+      h('div', { class: 'review' }, [['Para rever', false], ['Certas', true]].map(([heading, kind]) => {
+        const chosen = items.filter((item, index) => marks[index] === kind);
+        return chosen.length ? h('section', {}, h('h2', {}, `${heading}: ${chosen.length}`), chosen) : null;
+      })),
     );
     window.scrollTo(0, 0);
     title.focus();

@@ -48,25 +48,35 @@ export default {
     const missing = h('button', { type: 'button', class: 'plain' }, 'x não está no array');
     const next = h('button', { type: 'button', class: 'main', hidden: true }, 'Próxima pesquisa');
 
+    const calls = h('ol', { class: 'frames' });
+    let cells = [];
+
+    const lay = () => {
+      const values = rounds[round].array;
+      // eslint-disable-next-line no-use-before-define
+      const pick = (index) => () => choose(index);
+      const most = Math.max(...values);
+      cells = values.map((value, index) => cell(value, { index, most, onclick: pick(index) }));
+      array.replaceChildren(...cells.map(({ element }) => element));
+    };
+
     const draw = () => {
       const { steps, end } = plans[round];
       const { l, r } = steps[step] || end;
       const last = step ? steps[step - 1].m : -1;
-      array.replaceChildren(...rounds[round].array.map((value, index) => {
+      cells.forEach(({ update }, index) => {
         const inside = index >= l && index <= r;
         let state = inside ? '' : 'out';
         if (index === last) state += ' seen';
-        const mark = [index === l && l <= r && 'l', index === r && l <= r && 'r'].filter(Boolean).join(' ');
-        return cell(value, {
-          key: `i${index}`,
-          index,
-          state,
-          mark,
-          disabled: !next.hidden,
-          // eslint-disable-next-line no-use-before-define
-          onclick: () => choose(index),
-        });
-      }));
+        const text = [index === l && l <= r && 'l', index === r && l <= r && 'r'].filter(Boolean).join(' ');
+        update({ state, text, disabled: !next.hidden });
+      });
+      // A última chamada é a que está ativa. A posição do meio não aparece: é ela a resposta.
+      const { target, array: values } = rounds[round];
+      const ended = step === steps.length && values[last] === target;
+      calls.replaceChildren(...[...steps.slice(0, step), ...(ended ? [] : [{ l, r }])].map(
+        ({ l: from, r: to }) => h('li', {}, `pesquisa(A, ${target}, ${from}, ${to})`),
+      ));
       missing.disabled = !next.hidden;
     };
 
@@ -139,13 +149,15 @@ export default {
       code.highlight();
       api.say('');
       ask();
+      lay();
       draw();
     });
 
     ask();
     api.board(array, h('div', { class: 'row' }, missing, next));
-    api.side(code.element);
+    api.side(code.element, h('div', { class: 'stack' }, h('p', { class: 'note' }, 'Chamadas feitas até agora:'), calls));
     api.progress(0, total);
+    lay();
     draw();
   },
 };

@@ -622,7 +622,7 @@ class Board {
   }
 
   chip({
-    x, z, width, depth, name, size = 60, leds = [], link, landing,
+    x, z, width, depth, name, size = 60, leds = [], tag, link, landing,
   }) {
     const group = new Group();
     const body = rounded(width, 0.5, depth, solid('#1d2422', { roughness: 0.65 }));
@@ -645,7 +645,7 @@ class Board {
     label.position.set(0, 0.6, leds.length ? -0.14 : 0);
     group.add(label);
     leds.forEach((status, index) => {
-      const at = (index - (leds.length - 1) / 2) * 0.34;
+      const at = tag ? -0.62 : (index - (leds.length - 1) / 2) * 0.34;
       parts.tube('light', LEDS[status], 0.1, 0.08, [at, 0.62, depth / 2 - 0.24], 20);
       if (status === 'novo') return;
       const halo = onFloor(new Mesh(new PlaneGeometry(0.62, 0.62), new MeshBasicMaterial({
@@ -654,6 +654,13 @@ class Board {
       halo.position.set(at, 0.68, depth / 2 - 0.24);
       group.add(halo);
     });
+    if (tag) {
+      const text = onFloor(sticker(textTexture(tag, {
+        color: '#a3c4b6', size: 84, width: 512, height: 128,
+      }), 1.4, 0.35));
+      text.position.set(0.22, 0.6, depth / 2 - 0.24);
+      group.add(text);
+    }
     // Entalhe que marca o pino 1, como nos chips verdadeiros.
     parts.tube('matte', '#0b100f', 0.09, 0.02, [-width / 2 + 0.22, 0.585, -depth / 2 + 0.22], 18);
     group.add(...parts.build());

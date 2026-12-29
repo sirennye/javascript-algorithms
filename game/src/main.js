@@ -36,7 +36,7 @@ function homeView() {
   const links = WORLDS.map((world) => {
     const done = statuses(world);
     const count = done.filter((item) => item === 'dominado').length;
-    return h('a', { class: 'spot chip', href: `#mundo-${world.id}`, 'aria-label': `${world.name}: ${count} de ${done.length} dominados` }, h('span', {}, world.name));
+    return h('a', { class: 'spot chip', href: `#mundo-${world.id}`, 'aria-label': `${world.name}: ${count} de ${done.length} dominados${world.levels.length ? '' : ', só com exame'}` }, h('span', {}, world.name));
   });
 
   const build = (board) => {
@@ -63,6 +63,7 @@ function homeView() {
         name: world.chip,
         size: 74,
         leds: statuses(world),
+        tag: world.levels.length ? undefined : 'só exame',
         link: links[index],
         landing: first ? 1500 + index * 190 : undefined,
       });

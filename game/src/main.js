@@ -1,16 +1,20 @@
 import './style.css';
 import { WORLDS, STUDY_LEVELS, findLevel } from './worlds';
 import { getBoard } from './scene/board';
+import { lessonId } from './data/aulas';
 import { STATUS_NAMES } from './engine/study';
 import { badge, h } from './ui/dom';
 import { filmPlayer } from './anim/player';
 import { coverOf } from './anim/scenes/covers';
 import { examStatus, status, study } from './ui/progress';
 import { examView } from './ui/examView';
+import { lessonView } from './ui/lessonView';
 import { studyView } from './ui/studyView';
-import { reviewView, todayQueue } from './ui/reviewView';
+import { mixedView, reviewView, todayQueue } from './ui/reviewView';
 
 const app = document.querySelector('#app');
+
+const LESSON_COVERS = { 2: 'pesquisa-binaria', 3: 'corrida', 6: 'percursos' };
 
 const statuses = (world) => [...world.levels.map(({ id }) => status(id)), examStatus(`exame-${world.id}`)];
 
@@ -35,7 +39,7 @@ function homeView() {
   const links = WORLDS.map((world) => {
     const done = statuses(world);
     const count = done.filter((item) => item === 'dominado').length;
-    return h('a', { class: 'spot chip', href: `#mundo-${world.id}`, 'aria-label': `${world.name}: ${count} de ${done.length} dominados${world.levels.length ? '' : ', só com exame'}` }, h('span', {}, world.name));
+    return h('a', { class: 'spot chip', href: `#mundo-${world.id}`, 'aria-label': `${world.name}: ${count} de ${done.length} dominados${world.levels.length ? '' : ', com explicação e exame'}` }, h('span', {}, world.name));
   });
 
   const build = (board) => {
@@ -62,7 +66,7 @@ function homeView() {
         name: world.chip,
         size: 74,
         leds: statuses(world),
-        tag: world.levels.length ? undefined : 'só exame',
+        tag: world.levels.length ? undefined : 'aula e exame',
         link: links[index],
         landing: first ? 1500 + index * 190 : undefined,
       });
@@ -95,6 +99,7 @@ function homeView() {
       h('div', { class: 'row' }, [
         due ? h('a', { class: 'main', href: '#revisao' }, `Revisão do dia: ${due} para rever`) : null,
         next ? h('a', { class: due ? 'plain' : 'main', href: `#nivel-${next.id}` }, nextText) : null,
+        h('a', { class: 'plain', href: '#treino' }, 'Treino misturado'),
         h('a', { class: 'plain', href: '#exame-geral' }, 'Fazer o exame geral'),
       ]),
       h('p', { class: 'note' }, 'Cada luz de um chip é um nível ou exame:'),
@@ -123,7 +128,7 @@ function worldView(world) {
       extra ? h('span', { class: 'item-text note' }, extra) : null,
     ));
   };
-  let about = 'Os níveis deste tema ainda não existem, mas já podes treinar com o exame.';
+  let about = 'Os níveis deste tema ainda não existem, mas tens a explicação e o exame.';
   if (world.levels.length) {
     about = 'Um nível fica dominado quando o fazes sem pistas em dois dias diferentes.';
   }
@@ -135,8 +140,9 @@ function worldView(world) {
       h('h1', { tabindex: -1 }, world.name),
       h('p', { class: 'help' }, `${world.weeks} das aulas. ${about}`),
       h('ul', { class: 'items' }, [
+        item(`#${lessonId(world.id)}`, 'Explicação', 'A matéria do tema em poucos passos, com animações, e no fim perguntas para responderes de memória.', status(lessonId(world.id)), LESSON_COVERS[world.id] || examId),
         ...world.levels.map((level) => item(`#nivel-${level.id}`, level.title, level.summary, status(level.id), level.id)),
-        item(`#${examId}`, 'Modo exame', 'Perguntas ao estilo das fichas PL. Vês as soluções no fim.', examStatus(examId), world.levels.length ? 'exame' : examId, best === undefined ? null : `Melhor nota: ${best.toLocaleString('pt-PT')} em 16 valores`),
+        item(`#${examId}`, 'Modo exame', 'Perguntas ao estilo das fichas PL. Vês as soluções no fim.', examStatus(examId), 'exame', best === undefined ? null : `Melhor nota: ${best.toLocaleString('pt-PT')} em 16 valores`),
       ]),
     ]),
   ];
@@ -145,10 +151,12 @@ function worldView(world) {
 function route() {
   const { hash } = window.location;
   if (hash === '#revisao') return reviewView();
-  const [, kind, id] = hash.match(/^#(mundo|nivel|exame)-(.+)$/) || [];
+  if (hash === '#treino') return mixedView();
+  const [, kind, id] = hash.match(/^#(mundo|aula|nivel|exame)-(.+)$/) || [];
   const world = WORLDS.find((item) => String(item.id) === id);
   if (kind === 'exame' && id === 'geral') return examView();
   if (kind === 'exame' && world) return examView(world);
+  if (kind === 'aula' && world) return lessonView(world);
   if (kind === 'mundo' && world) return worldView(world);
   const found = kind === 'nivel' && findLevel(id);
   if (!found) return homeView();

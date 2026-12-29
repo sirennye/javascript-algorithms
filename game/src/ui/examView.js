@@ -72,7 +72,7 @@ export function examView(world) {
         title,
         score,
         h('p', {}, `Acertaste ${correct} de ${questions.length}. ${passed ? 'Passaste o mínimo de 35%.' : 'O mínimo do teste é 35%. Abre as que falhaste e tenta outra vez.'}${correct < questions.length ? ' As que falhaste voltam na revisão de amanhã.' : ''}`),
-        h('div', { class: 'row' }, again, h('a', { class: 'plain', href: back }, 'Voltar')),
+        h('div', { class: 'row' }, again, world ? h('a', { class: 'plain', href: `#aula-${world.id}` }, 'Ler a explicação') : null, h('a', { class: 'plain', href: back }, 'Voltar')),
       ]),
       h('div', { class: 'review' }, [['Para rever', false], ['Certas', true]].map(([heading, kind]) => {
         const chosen = items.filter((item, index) => marks[index] === kind);

@@ -1,3 +1,5 @@
+import { shuffle } from './exam';
+
 /**
  * Sistema de estudo: domínio por tema e revisão espaçada. São funções puras sobre
  * state = { skills: { id: { seen, practiced, days, due } }, cards: { id: { step, due } }, exams: { id: pontos } }.
@@ -52,12 +54,18 @@ export function markSolo(state, id, won, day) {
   });
 }
 
-/** Uma pergunta falhada entra na revisão. Sai depois de acertar em todos os intervalos. */
-export function markCard(state, id, right, day) {
+/**
+ * Uma pergunta falhada entra na revisão. Sai depois de acertar em todos os intervalos.
+ * "sure" diz se havia certeza: acertar com dúvida pode ser sorte, por isso também entra e não avança.
+ * Falhar com certeza (trap) passa à frente na revisão.
+ */
+export function markCard(state, id, right, day, sure = null) {
   const card = state.cards[id];
   const cards = { ...state.cards };
   if (!right) {
-    cards[id] = { step: 0, due: addDays(day, GAPS[0]) };
+    cards[id] = { step: 0, due: addDays(day, GAPS[0]), ...(sure && { trap: true }) };
+  } else if (sure === false) {
+    if (!card || card.due <= day) cards[id] = { step: 0, ...card, due: addDays(day, GAPS[card ? card.step : 0]) };
   } else if (card && card.due <= day) {
     const step = card.step + 1;
     if (step >= GAPS.length) delete cards[id];
@@ -74,7 +82,7 @@ export const markExam = (state, id, points) => ({
 export function reviewQueue(state, day, { skills, cards }, limits = { skills: 2, cards: 4 }) {
   const pick = (group, known, limit) => Object.entries(state[group])
     .filter(([id, { due }]) => due && due <= day && known.includes(id))
-    .sort(([, a], [, b]) => (a.due < b.due ? -1 : Number(a.due > b.due)))
+    .sort(([, a], [, b]) => Number(Boolean(b.trap)) - Number(Boolean(a.trap)) || a.due.localeCompare(b.due))
     .slice(0, limit)
     .map(([id]) => ({ kind: group, id }));
   const algorithms = pick('skills', skills, limits.skills);
@@ -84,6 +92,19 @@ export function reviewQueue(state, day, { skills, cards }, limits = { skills: 2,
     queue.push(...questions.splice(0, 2), ...algorithms.splice(0, 1));
   }
   return queue;
+}
+
+/**
+ * Treino misturado: uma pergunta de cada tema, com temas diferentes seguidos, e pelo meio
+ * algoritmos já praticados. Quem joga tem de descobrir de que tema se trata.
+ */
+export function mixedSession(questions, practiced, random = Math.random, amount = 6) {
+  const themes = shuffle([...new Set(questions.map(({ tema }) => tema))], random).slice(0, amount);
+  const cards = themes.map((theme) => ({
+    kind: 'cards', id: shuffle(questions.filter(({ tema }) => tema === theme), random)[0].id,
+  }));
+  const skills = shuffle(practiced, random).slice(0, 2).map((id) => ({ kind: 'skills', id }));
+  return [...cards.slice(0, 2), ...skills.slice(0, 1), ...cards.slice(2, 4), ...skills.slice(1), ...cards.slice(4)];
 }
 
 export function nextReview(state) {

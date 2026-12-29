@@ -14,7 +14,11 @@ npm run game:lint
 - `src/engine/exam.js` sorteia e corrige as perguntas de `src/data/perguntas-aed.json`.
 - `src/engine/study.js` é o sistema de estudo: domínio por tema e revisão espaçada. São funções puras, com testes.
 - `src/scene/board.js` é a memória em 3D (Three.js): células, blocos, ponteiros, chips e barras. Por cima de cada objeto há um botão HTML verdadeiro, para teclado e leitor de ecrã.
-- `src/ui/studyView.js` conduz as fases Ver, Prever, Sem pistas e Explicar. `src/ui/reviewView.js` é a revisão do dia.
+- `src/data/aulas.js` tem a explicação de cada tema e `src/ui/lessonView.js` mostra-a. Reaproveita as animações das perguntas; as perguntas de `check` não podem estar resolvidas na própria explicação (há um teste).
+- `src/data/codigo.js` tem o código por montar: `lines`, outras ordens certas em `also` e linhas com erros típicos em `wrong`. Ao mudar, confirma que nenhuma outra ordem dá um programa certo. `src/ui/codeView.js` é o ecrã.
+- `src/ui/question.js` pergunta se há certeza. Acertar com dúvida põe a pergunta na revisão; falhar com certeza passa-a à frente (`markCard` em `study.js`).
+- `#treino` é o treino misturado: seis perguntas de temas diferentes e até dois algoritmos já praticados.
+- `src/ui/studyView.js` conduz as fases Ver, Prever, Sem pistas, Montar código e Explicar. `src/ui/reviewView.js` é a revisão do dia.
 - `src/ui/sound.js` faz os sons com o ZzFX. Um nível com som tem `sound: true` e põe `board.sound = voice`: cada bloco que pousa dá a nota do seu valor. O som só toca depois do primeiro gesto e desliga-se no cabeçalho.
 - `.claude/skills/web-game-playtest` é uma skill de terceiros (Apache-2.0, commit 07bce98 de gamedev-skills/awesome-gamedev-agent-skills) para jogar os níveis com um guião. Os guiões estão em `playtests/`: com `game/dist` servido em 127.0.0.1:5199 e o Playwright disponível, `node .claude/skills/web-game-playtest/scripts/playtest.mjs http://127.0.0.1:5199/#nivel-partition --plan game/playtests/partition.json --out PASTA_NOVA`.
 - `src/levels/partition.js`, `mergeSort.js` e `race.js` têm `play(ctx, input, { help })` e, se houver fase Ver, `demo(ctx, input)`. Os de Recursão estão em `hanoiPuzzle.js`, `hanoiRecursion.js` e `binarySearch.js`; as hastes, os discos e a pilha de chamadas em 3D vêm de `hanoiStage.js`.

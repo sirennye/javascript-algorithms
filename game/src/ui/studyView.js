@@ -1,6 +1,8 @@
+import { CODE, codeId } from '../data/codigo';
 import { EXPLAIN } from '../data/explicar';
 import { shuffle } from '../engine/exam';
 import { daysWon } from '../engine/study';
+import { buildCode } from './codeView';
 import { badge, h } from './dom';
 import {
   saveCard, savePracticed, saveSeen, saveSolo, status, study,
@@ -9,7 +11,7 @@ import { askQuestion } from './question';
 import { shell } from './shell';
 
 const NAMES = {
-  ver: 'Ver', prever: 'Prever', solo: 'Sem pistas', explicar: 'Explicar',
+  ver: 'Ver', prever: 'Prever', solo: 'Sem pistas', codigo: 'Montar código', explicar: 'Explicar',
 };
 const START = {
   novo: 'ver', visto: 'prever', praticado: 'solo', dominado: 'solo',
@@ -24,12 +26,13 @@ function progressText(level, won) {
   return `Já tens ${daysWon(study(), id)} de 2 dias sem pistas. Amanhã aparece na revisão, para veres se ficou.`;
 }
 
-/** Nível com as quatro fases de estudo: ver, prever, fazer sem pistas e explicar. */
+/** Nível com as fases de estudo: ver, prever, fazer sem pistas, montar o código e explicar. */
 export function studyView({ world, level }) {
   const { nodes, ctx } = shell({
     title: level.title, back: `#mundo-${world.id}`, backText: `Voltar a ${world.name}`,
   });
-  const names = level.demo ? ['ver', 'prever', 'solo', 'explicar'] : ['solo', 'explicar'];
+  const code = CODE[level.id];
+  const names = [...(level.demo ? ['ver', 'prever'] : []), 'solo', ...(code ? ['codigo'] : []), 'explicar'];
   const label = (name) => (name === 'solo' && level.soloName) || NAMES[name];
   ctx.audible(level.sound);
   let last = null;
@@ -62,6 +65,12 @@ export function studyView({ world, level }) {
       await level.play(ctx, last, { help: 0 });
       won = isWin(level, ctx.misses);
       saveSolo(level.id, won);
+      await ctx.choose(code ? 'Montar o código' : 'Explicar porquê');
+      return code ? 'codigo' : 'explicar';
+    },
+    async codigo() {
+      ctx.code(null);
+      saveCard(codeId(level.id), await buildCode(ctx, code) <= 1);
       await ctx.choose('Explicar porquê');
       return 'explicar';
     },
@@ -70,7 +79,8 @@ export function studyView({ world, level }) {
       ctx.view.hidden = true;
       ctx.ask('Explica porquê', 'No teste também tens de justificar.');
       const [question] = shuffle(EXPLAIN[level.id]);
-      saveCard(question.id, await askQuestion(ctx.extra, question, 'Acabar o nível'));
+      const { right, sure } = await askQuestion(ctx.extra, question, 'Acabar o nível', { explain: true });
+      saveCard(question.id, right, sure);
       return 'fim';
     },
     async fim() {

@@ -30,22 +30,51 @@ export function questionFilm({ id }) {
   return film;
 }
 
-/** Uma pergunta com correção imediata. Resolve com true ou false quando se avança. */
-export function askQuestion(parent, original, nextText) {
+/** Antes de ver as opções, explicar por palavras próprias. Resolve com o texto, que pode ficar vazio. */
+function ownWords(parent, question) {
+  return new Promise((resolve) => {
+    const title = h('h2', { tabindex: -1 }, question.enunciado);
+    const text = h('textarea', { id: 'palavras', rows: 3 });
+    const button = h('button', { class: 'main', type: 'submit' }, 'Ver as opções');
+    const form = h('form', { class: 'question' }, title, questionFilm(question).element, h('label', { class: 'written' }, 'Responde primeiro por palavras tuas, como no teste. Só tu vês este texto.', text), h('div', { class: 'row' }, button));
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      resolve(text.value.trim());
+    });
+    parent.replaceChildren(form);
+    title.focus({ preventScroll: true });
+  });
+}
+
+const CALIBRATION = {
+  sureWrong: 'Tinhas a certeza. Lê bem a explicação: esta pergunta é a primeira da revisão de amanhã.',
+  luck: 'Acertaste com dúvidas, por isso volta na revisão para confirmar.',
+};
+
+/**
+ * Uma pergunta com correção imediata, em que se diz se há certeza.
+ * Com `explain`, pede primeiro a resposta por palavras próprias.
+ * Resolve com { right, sure } quando se avança.
+ */
+export async function askQuestion(parent, original, nextText, { explain = false } = {}) {
+  const words = explain ? await ownWords(parent, original) : '';
   const [question] = pickQuestions([original], undefined, 1);
   let answer = '';
   return new Promise((resolve) => {
+    const label = h('span', { class: 'note' }, 'Responder:');
     const verdict = h('div', { class: 'verdict', role: 'status' });
-    const button = h('button', { class: 'main', type: 'submit' }, 'Responder');
+    const button = h('button', { class: 'main', type: 'submit', value: 'sim' }, 'Tenho a certeza');
+    const doubt = h('button', { class: 'plain', type: 'submit', value: 'nao' }, 'Tenho dúvidas');
     const field = answerField(question, '', (value) => { answer = value; });
     const title = h('h2', { tabindex: -1 }, question.enunciado);
     const film = questionFilm(question);
-    const form = h('form', { class: 'question' }, title, film.element, field, verdict, h('div', { class: 'row' }, button));
+    const form = h('form', { class: 'question' }, title, film.element, words ? h('p', { class: 'words' }, h('b', {}, 'Escreveste: '), words) : null, field, verdict, h('div', { class: 'row' }, label, button, doubt));
     let right = null;
+    let sure = null;
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       if (right !== null) {
-        resolve(right);
+        resolve({ right, sure });
         return;
       }
       if (answer === '') {
@@ -53,14 +82,20 @@ export function askQuestion(parent, original, nextText) {
         return;
       }
       right = isCorrect(question, answer);
+      sure = !(event.submitter && event.submitter.value === 'nao');
       film.play('solve');
       verdict.className = `verdict ${right ? 'hit' : 'miss'}`;
       verdict.replaceChildren(
         h('p', {}, h('b', {}, right ? 'Certo.' : `A resposta é: ${answerText(question, question.resposta)}`)),
         h('p', {}, question.explicacao),
+        ...(words ? [h('p', { class: 'words' }, h('b', {}, 'Compara com o que escreveste: '), words)] : []),
+        ...(right === sure ? [] : [h('p', { class: 'note' }, right ? CALIBRATION.luck : CALIBRATION.sureWrong)]),
+        h('p', { class: 'note' }, `Tema: ${question.tema}`),
       );
       field.querySelectorAll('input').forEach((input) => { input.disabled = true; });
       if (field.matches('input')) field.disabled = true;
+      form.querySelectorAll(':scope > .words').forEach((item) => item.remove());
+      [label, doubt].forEach((item) => item.remove());
       button.textContent = nextText;
       // Veredito, solução animada e botão ficam juntos, sem ter de procurar por baixo das opções.
       film.element.after(verdict, button.parentElement);

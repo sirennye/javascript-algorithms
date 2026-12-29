@@ -1,6 +1,6 @@
 import {
   addDays, dayText, emptyState, markCard, markExam, markPracticed, markSeen, markSolo,
-  nextReview, reviewQueue, statusOf,
+  mixedSession, nextReview, reviewQueue, statusOf,
 } from '../study';
 
 const DAY = '2026-12-30';
@@ -49,6 +49,27 @@ describe('sistema de estudo', () => {
     expect(reviewQueue(state, DAY, known)).toEqual([]);
     expect(nextReview(state)).toBe('2026-12-31');
     expect(reviewQueue(state, '2026-12-31', known).map(({ id }) => id)).toEqual(['q1', 'q2', 'a', 'q3', 'b']);
+  });
+
+  it('acertar com dúvida entra na revisão e falhar com certeza passa à frente', () => {
+    let state = markCard(emptyState(), 'sorte', true, DAY, false);
+    expect(state.cards.sorte).toEqual({ step: 0, due: '2026-12-31' });
+    state = markCard(state, 'sorte', true, '2026-12-31', false);
+    expect(state.cards.sorte).toEqual({ step: 0, due: '2027-01-01' });
+    state = markCard(state, 'sorte', true, '2027-01-01', true);
+    expect(state.cards.sorte.step).toBe(1);
+    expect(markCard(emptyState(), 'x', true, DAY, true).cards).toEqual({});
+    state = markCard(markCard(emptyState(), 'a', false, DAY, false), 'z', false, DAY, true);
+    expect(reviewQueue(state, '2027-01-02', { skills: [], cards: ['a', 'z'] }).map(({ id }) => id)).toEqual(['z', 'a']);
+  });
+
+  it('o treino misturado nunca repete um tema', () => {
+    const questions = ['A', 'B', 'C', 'D', 'E', 'F', 'G'].flatMap((tema) => [1, 2, 3].map((n) => ({ id: `${tema}${n}`, tema })));
+    const session = mixedSession(questions, ['x', 'y', 'z']);
+    const themes = session.filter(({ kind }) => kind === 'cards').map(({ id }) => id[0]);
+    expect(new Set(themes).size).toBe(6);
+    expect(session.filter(({ kind }) => kind === 'skills')).toHaveLength(2);
+    expect(mixedSession(questions, [])).toHaveLength(6);
   });
 
   it('guarda a melhor nota de cada exame', () => {

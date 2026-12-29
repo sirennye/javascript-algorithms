@@ -1,6 +1,7 @@
 import { getBoard } from '../scene/board';
 import { codePanel } from './board';
 import { h, replay } from './dom';
+import { soundButton } from './sound';
 
 /** Ecrã de jogo: pergunta, cena 3D, comentário, comandos e código. É o `ctx` que os níveis recebem. */
 export function shell({ title, back, backText }) {
@@ -13,6 +14,7 @@ export function shell({ title, back, backText }) {
   const side = h('div', { class: 'side' });
   const phases = h('div', { class: 'phases' });
   const errors = h('span', { class: 'errors' });
+  const sound = soundButton();
   const calls = h('ol', { class: 'frames' });
   const stack = h('div', { class: 'stack' }, h('p', { class: 'note' }, 'Chamadas feitas até agora:'), calls);
   let code = null;
@@ -47,10 +49,18 @@ export function shell({ title, back, backText }) {
       feedback.className = `feedback ${kind}`;
       replay(feedback);
     },
-    hit: (text) => ctx.say(text, 'hit'),
+    /** Mostra o botão do som nos níveis que o têm. */
+    audible(yes) {
+      sound.hidden = !yes;
+    },
+    hit(text) {
+      if (ctx.board.sound) ctx.board.sound.hit();
+      ctx.say(text, 'hit');
+    },
     miss(text) {
       ctx.misses += 1;
       errors.textContent = ctx.misses === 1 ? '1 erro' : `${ctx.misses} erros`;
+      if (ctx.board.sound) ctx.board.sound.miss();
       ctx.say(text, 'miss');
     },
     /** Mostra o código ao lado da cena, ou esconde-o com null. */
@@ -136,6 +146,7 @@ export function shell({ title, back, backText }) {
     h('a', { href: back }, backText),
     h('span', { class: 'level-title' }, title),
     errors,
+    sound,
   );
   const main = h('main', { class: 'study' }, [
     phases,

@@ -115,6 +115,13 @@ progress::-webkit-progress-bar { background: transparent; }
 progress::-webkit-progress-value { background: var(--ouro); transition: inline-size .4s cubic-bezier(.2, .8, .2, 1); }
 progress::-moz-progress-bar { background: var(--ouro); }
 
+.sound { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 6px; background: none; display: grid; place-items: center; }
+.sound:hover { background: var(--placa); }
+.sound svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sound .box { fill: currentColor; }
+.sound .cut, .sound.off .waves { display: none; }
+.sound.off .cut { display: inline; }
+
 /* Tema */
 .world-page { max-width: 960px; margin: auto; padding: clamp(24px, 5vw, 64px) 16px; }
 .world-page h1 { font-size: clamp(34px, 5vw, 56px); }

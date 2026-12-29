@@ -217,6 +217,8 @@ class Board {
 
   clear() {
     if (this.leave) this.leave();
+    /** Voz do nível, com note(id) para cada bloco que pousa. Sem ela, a cena é muda. */
+    this.sound = null;
     this.slot = null;
     this.tight = false;
     this.tweens = [];
@@ -761,6 +763,20 @@ class Board {
     });
   }
 
+  heard(id) {
+    if (this.sound) this.sound.note(id);
+  }
+
+  /** Percorre estes blocos da esquerda para a direita: cada um dá a sua nota e um pequeno balanço. */
+  async sing(ids) {
+    for (let at = 0; at < ids.length; at += 1) {
+      const block = this.blocks.get(ids[at]);
+      this.heard(ids[at]);
+      if (!calm.matches && !block.moving) this.settleDown(block, 0.1);
+      await this.wait(130);
+    }
+  }
+
   /** Amortece a chegada: encolhe, estica e pára. */
   settleDown(block, amount) {
     return this.bend(block, 300, (t) => ({ tall: 1 - amount * Math.sin(t * Math.PI * 2) * (1 - t) }));
@@ -779,6 +795,7 @@ class Board {
     });
     skin.visible = false;
     landed.then(() => {
+      this.heard(block.id);
       this.arriving = Math.max(0, this.arriving - 1);
       // Se entretanto já se está a mexer, não o interrompe.
       if (!block.moving) this.settleDown(block, 0.1);
@@ -934,7 +951,10 @@ class Board {
     const { group } = block;
     const from = group.position.clone();
     const end = new Vector3(to.x ?? from.x, to.y ?? 0, to.z ?? from.z);
-    if (calm.matches) return this.tween(1, () => group.position.copy(end));
+    if (calm.matches) {
+      if (lift || out) this.heard(id);
+      return this.tween(1, () => group.position.copy(end));
+    }
     const [dx, dz] = [end.x - from.x, end.z - from.z];
     const jump = Boolean(lift || out);
     const far = from.distanceTo(end);
@@ -963,6 +983,7 @@ class Board {
       group.position.z += arc * out;
       if (t < 1) return;
       block.moving -= 1;
+      if (jump) this.heard(id);
       if (lift && !end.y) this.ripple(end.x, end.z);
       this.settleDown(block, jump ? 0.12 : 0.05);
     });

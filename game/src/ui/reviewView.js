@@ -45,6 +45,7 @@ export function reviewView() {
       let won;
       ctx.reset();
       ctx.code(null);
+      ctx.audible(false);
       ctx.phases.replaceChildren(h('p', { class: 'note' }, `${at + 1} de ${queue.length}`));
       if (kind === 'cards') {
         ctx.view.hidden = true;
@@ -53,6 +54,7 @@ export function reviewView() {
         saveCard(id, won);
       } else {
         const level = STUDY_LEVELS.find((item) => item.id === id);
+        ctx.audible(level.sound);
         await level.play(ctx, level.solo(), { help: 0 });
         won = isWin(level, ctx.misses);
         saveSolo(id, won);

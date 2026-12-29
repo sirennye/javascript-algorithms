@@ -1,0 +1,135 @@
+{
+  "viewport": [
+    390,
+    844
+  ],
+  "touch": true,
+  "steps": [
+    {
+      "visible": ".phases li:nth-child(2) button"
+    },
+    {
+      "tap": ".phases li:nth-child(2) button"
+    },
+    {
+      "expectText": [
+        "h1",
+        "Que elemento muda de lugar a seguir?"
+      ]
+    },
+    {
+      "visible": ".spot[data-value=\"2\"]:enabled"
+    },
+    {
+      "tap": ".spot[data-value=\"2\"]"
+    },
+    {
+      "expectText": [
+        "h1",
+        "Com que posição troca o 2?"
+      ]
+    },
+    {
+      "tap": ".spot[data-value=\"7\"]"
+    },
+    {
+      "expectText": [
+        "h1",
+        "Que elemento muda de lugar a seguir?"
+      ]
+    },
+    {
+      "visible": ".spot[data-value=\"4\"]:enabled"
+    },
+    {
+      "tap": ".spot[data-value=\"4\"]"
+    },
+    {
+      "expectText": [
+        "h1",
+        "Com que posição troca o 4?"
+      ]
+    },
+    {
+      "tap": ".spot[data-value=\"7\"]"
+    },
+    {
+      "expectText": [
+        "h1",
+        "Que elemento muda de lugar a seguir?"
+      ]
+    },
+    {
+      "visible": ".spot[data-value=\"3\"]:enabled"
+    },
+    {
+      "tap": ".spot[data-value=\"3\"]"
+    },
+    {
+      "expectText": [
+        "h1",
+        "Com que posição troca o 3?"
+      ]
+    },
+    {
+      "tap": ".spot[data-value=\"9\"]"
+    },
+    {
+      "expectText": [
+        "h1",
+        "Que elemento muda de lugar a seguir?"
+      ]
+    },
+    {
+      "visible": ".spot[data-value=\"5\"]:enabled"
+    },
+    {
+      "tap": ".spot[data-value=\"5\"]"
+    },
+    {
+      "expectText": [
+        "h1",
+        "Com que posição troca o 5?"
+      ]
+    },
+    {
+      "tap": ".spot[data-value=\"7\"]"
+    },
+    {
+      "expectText": [
+        "h1",
+        "O 5 ficou na sua posição final"
+      ]
+    },
+    {
+      "visible": ".controls .main"
+    },
+    {
+      "visible": ".sound"
+    },
+    {
+      "capture": "partition-feito"
+    },
+    {
+      "tap": ".sound"
+    },
+    {
+      "visible": ".sound.off"
+    },
+    {
+      "reload": true
+    },
+    {
+      "visible": ".sound.off"
+    },
+    {
+      "expectText": [
+        ".level-title",
+        "O partition do quicksort"
+      ]
+    },
+    {
+      "capture": "som-desligado"
+    }
+  ]
+}

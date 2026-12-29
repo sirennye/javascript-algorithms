@@ -1,6 +1,7 @@
 import { shuffle } from '../engine/exam';
 import { raceFrames } from '../engine/steps';
 import { h } from '../ui/dom';
+import { voice } from '../ui/sound';
 
 const NAMES = {
   selection: 'Selection sort', insertion: 'Insertion sort', merge: 'Merge sort', quick: 'Quicksort',
@@ -43,6 +44,7 @@ async function play(ctx, races) {
     const { title, make, why } = races[round];
     const array = make();
     board.clear();
+    board.sound = voice;
     // Em ecrãs estreitos sobra altura: barras mais altas e mais espaço para os nomes.
     const narrow = board.element.clientWidth < 600;
     const height = narrow ? 4.6 : 2.4;
@@ -79,11 +81,12 @@ async function play(ctx, races) {
       button.disabled = true;
       button.classList.toggle('bet', name === bet);
     });
-    ctx.say('Cada algoritmo faz uma comparação de cada vez, ao mesmo ritmo.');
+    ctx.say('Cada algoritmo faz uma comparação de cada vez, ao mesmo ritmo. Ouves o algoritmo em que apostaste.');
 
     // Uma comparação por instante para todos: a pista para quando o array fica ordenado.
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const shown = new Map();
+    let quiet = 0;
     await board.tween(calm ? 1 : RACE_TIME, (t) => lanes.forEach(({
       name, frames, show, count, button,
     }) => {
@@ -95,6 +98,11 @@ async function play(ctx, races) {
       const { array: now, hot } = frames[at - 1];
       let tint = 'base';
       if (over) tint = first ? 'pivot' : 'low';
+      // Só se ouve a aposta, e no máximo uma nota a cada 50 ms: os quatro juntos eram ruído.
+      if (name === bet && hot.length && !calm && performance.now() - quiet > 50) {
+        quiet = performance.now();
+        board.sound.blip(hot[hot.length - 1] / SIZE);
+      }
       show(now, { hot: over ? [] : hot, tint });
       count.textContent = `${at} comparações`;
       button.classList.toggle('won', first);
@@ -109,6 +117,7 @@ async function play(ctx, races) {
 
 export default {
   id: 'corrida',
+  sound: true,
   title: 'A corrida das ordenações',
   summary: 'Aposta em quem ordena com menos comparações e vê os quatro algoritmos a correr.',
   lesson: 'O melhor algoritmo depende dos dados. Olha para o array antes de escolher.',

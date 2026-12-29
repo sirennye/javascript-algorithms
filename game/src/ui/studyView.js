@@ -31,6 +31,7 @@ export function studyView({ world, level }) {
   });
   const names = level.demo ? ['ver', 'prever', 'solo', 'explicar'] : ['solo', 'explicar'];
   const label = (name) => (name === 'solo' && level.soloName) || NAMES[name];
+  ctx.audible(level.sound);
   let last = null;
   let won = null;
 

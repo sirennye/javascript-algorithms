@@ -1,5 +1,6 @@
 import { shuffle } from '../engine/exam';
 import { mergeSteps } from '../engine/steps';
+import { voice } from '../ui/sound';
 
 const CODE = `
 def merge(L, R):
@@ -23,6 +24,7 @@ function setup({ board }, input) {
   const { length } = input;
   const { narrow } = board;
   const x = (index) => board.slotX(index, length);
+  board.sound = voice;
   const box = { x: [x(0) - 1.1, x(length - 1) + 1.1], y: [0, narrow ? 2.6 : 1.9], z: [BACK - 0.6, FRONT + 1.4] };
   board.frame(box, 0.85);
   board.scenery(box);
@@ -104,6 +106,7 @@ async function demo(ctx, input) {
     }));
     await ctx.beat(450);
   }
+  board.sing(merges[merges.length - 1].result);
   ctx.say('Ordenado. As metades foram copiadas para fora do array: é a memória extra, O(n).');
 }
 
@@ -164,11 +167,13 @@ async function play(ctx, input, { help }) {
     await board.wait(500);
   }
   input.forEach((value) => board.tint(value, 'low'));
+  board.sing(merges[merges.length - 1].result);
   ctx.ask('Array ordenado', `Fizeste ${merges.length} fusões. O resultado é ${list(merges[merges.length - 1].result)}.`);
 }
 
 export default {
   id: 'merge-sort',
+  sound: true,
   title: 'As fusões do merge sort',
   summary: 'Junta metades já ordenadas, escolhendo sempre a cabeça que entra a seguir.',
   watch: 'Vê como o merge sort divide e volta a juntar',

@@ -1,5 +1,6 @@
 import { shuffle } from '../engine/exam';
 import { partitionSteps } from '../engine/steps';
+import { voice } from '../ui/sound';
 
 const CODE = `
 def partition(S, l, r):
@@ -31,6 +32,7 @@ function setup({ board }, input, tints) {
   // No telemóvel sobra altura: os blocos ficam mais altos, na mesma proporção entre si.
   const size = (value) => (narrow ? 1.05 + value * 0.34 : 0.95 + value * 0.2);
   const left = tints ? board.pitch * 1.3 : 0.6;
+  board.sound = voice;
   const box = { x: [x(0) - left, x(length - 1) + 0.6], y: [0, narrow ? 4.2 : 3], z: [-0.7, tints ? 2.7 : 1.5] };
   board.frame(box);
   board.scenery(box);
@@ -65,6 +67,8 @@ function setup({ board }, input, tints) {
     finish() {
       array.filter((value) => value !== pivot).forEach(mark);
       board.tint(pivot, 'pivot');
+      // Ouvem-se os graves, o pivô e depois os agudos.
+      board.sing([...array]);
     },
   };
 }
@@ -199,6 +203,7 @@ async function play(ctx, input, { help }) {
 
 export default {
   id: 'partition',
+  sound: true,
   title: 'O partition do quicksort',
   summary: 'Separa os valores à volta do pivô, com as trocas certas e pela ordem certa.',
   watch: 'Vê como o partition separa os valores à volta do pivô',

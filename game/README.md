@@ -15,6 +15,8 @@ npm run game:lint
 - `src/engine/study.js` é o sistema de estudo: domínio por tema e revisão espaçada. São funções puras, com testes.
 - `src/scene/board.js` é a memória em 3D (Three.js): células, blocos, ponteiros, chips e barras. Por cima de cada objeto há um botão HTML verdadeiro, para teclado e leitor de ecrã.
 - `src/ui/studyView.js` conduz as fases Ver, Prever, Sem pistas e Explicar. `src/ui/reviewView.js` é a revisão do dia.
+- `src/ui/sound.js` faz os sons com o ZzFX. Um nível com som tem `sound: true` e põe `board.sound = voice`: cada bloco que pousa dá a nota do seu valor. O som só toca depois do primeiro gesto e desliga-se no cabeçalho.
+- `.claude/skills/web-game-playtest` é uma skill de terceiros (Apache-2.0, commit 07bce98 de gamedev-skills/awesome-gamedev-agent-skills) para jogar os níveis com um guião. Os guiões estão em `playtests/`: com `game/dist` servido em 127.0.0.1:5199 e o Playwright disponível, `node .claude/skills/web-game-playtest/scripts/playtest.mjs http://127.0.0.1:5199/#nivel-partition --plan game/playtests/partition.json --out PASTA_NOVA`.
 - `src/levels/partition.js`, `mergeSort.js` e `race.js` têm `play(ctx, input, { help })` e, se houver fase Ver, `demo(ctx, input)`. Os de Recursão estão em `hanoiPuzzle.js`, `hanoiRecursion.js` e `binarySearch.js`; as hastes, os discos e a pilha de chamadas em 3D vêm de `hanoiStage.js`.
 - `src/anim/scenes/` tem uma animação por pergunta, pelo id. Tudo o que vem antes de `film.answer()` aparece com a pergunta, por isso não pode revelar a resposta; o resto é a solução. Quando `draw` devolve um resultado, os testes comparam-no com a resposta do banco. Uma pergunta nova precisa de uma cena nova.
 - `src/anim/film.js` descreve os planos e `src/anim/player.js` mostra-os em SVG.

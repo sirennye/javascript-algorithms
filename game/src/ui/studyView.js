@@ -19,7 +19,7 @@ export const isWin = (level, misses) => misses <= (level.allowed ?? 1);
 
 function progressText(level, won) {
   const { id } = level;
-  if (!won) return `Ainda não contou para o domínio: ${level.allowed === 0 ? 'só vale acertar em tudo' : 'só vale acabar com 1 erro ou menos'}. Volta na revisão de amanhã.`;
+  if (!won) return `Ainda não contou para o domínio: ${level.goal || (level.allowed === 0 ? 'só vale acertar em tudo' : 'só vale acabar com 1 erro ou menos')}. Volta na revisão de amanhã.`;
   if (status(id) === 'dominado') return 'Acertaste sem pistas em dois dias diferentes. Este tema está dominado, e a revisão vai espaçar-se.';
   return `Já tens ${daysWon(study(), id)} de 2 dias sem pistas. Amanhã aparece na revisão, para veres se ficou.`;
 }

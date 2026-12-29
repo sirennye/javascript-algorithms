@@ -6,7 +6,6 @@ import { badge, h } from './ui/dom';
 import { filmPlayer } from './anim/player';
 import { coverOf } from './anim/scenes/covers';
 import { examStatus, status, study } from './ui/progress';
-import { levelView } from './ui/levelView';
 import { examView } from './ui/examView';
 import { studyView } from './ui/studyView';
 import { reviewView, todayQueue } from './ui/reviewView';
@@ -125,8 +124,7 @@ function worldView(world) {
     ));
   };
   let about = 'Os níveis deste tema ainda não existem, mas já podes treinar com o exame.';
-  if (world.levels.length) about = 'Estes níveis ainda têm sempre pistas, por isso ficam em Praticado.';
-  if (world.levels.some((level) => STUDY_LEVELS.includes(level))) {
+  if (world.levels.length) {
     about = 'Um nível fica dominado quando o fazes sem pistas em dois dias diferentes.';
   }
   const examId = `exame-${world.id}`;
@@ -154,7 +152,7 @@ function route() {
   if (kind === 'mundo' && world) return worldView(world);
   const found = kind === 'nivel' && findLevel(id);
   if (!found) return homeView();
-  return STUDY_LEVELS.includes(found.level) ? studyView(found) : levelView(found);
+  return studyView(found);
 }
 
 async function show(moveFocus) {

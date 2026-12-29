@@ -13,6 +13,8 @@ export function shell({ title, back, backText }) {
   const side = h('div', { class: 'side' });
   const phases = h('div', { class: 'phases' });
   const errors = h('span', { class: 'errors' });
+  const calls = h('ol', { class: 'frames' });
+  const stack = h('div', { class: 'stack' }, h('p', { class: 'note' }, 'Chamadas feitas até agora:'), calls);
   let code = null;
   let paused = false;
   let press = null;
@@ -55,6 +57,11 @@ export function shell({ title, back, backText }) {
     code(source) {
       code = source && codePanel(source.title, source.text);
       side.replaceChildren(...(code ? [code.element] : []));
+    },
+    /** Lista das chamadas recursivas já feitas, por baixo do código. */
+    calls(texts) {
+      calls.replaceChildren(...texts.map((text) => h('li', {}, text)));
+      if (!stack.isConnected) side.append(stack);
     },
     lines: (...numbers) => code && code.highlight(...numbers),
     /** Batida da demonstração: espera, ou fica à espera de "Passo" quando está em pausa. */
@@ -102,6 +109,19 @@ export function shell({ title, back, backText }) {
           type: 'button', class: 'plain', onclick: () => { controls.replaceChildren(); resolve(name); },
         }, name)));
       });
+    },
+    /** Espera por um toque na cena ou num botão extra. Resolve com o id, ou com null se foi o botão. */
+    async pickOr(ids, text, disabled = false) {
+      const picked = ctx.board.pick(ids);
+      const answer = await new Promise((resolve) => {
+        const button = h('button', { type: 'button', class: 'plain', onclick: () => resolve(null) }, text);
+        button.disabled = disabled;
+        // O botão que já lá está fica no mesmo sítio: só muda o que faz.
+        controls.replaceChildren(button);
+        picked.then(resolve);
+      });
+      ctx.board.stopPicking();
+      return answer;
     },
     phases,
     view,

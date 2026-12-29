@@ -15,7 +15,7 @@ npm run game:lint
 - `src/engine/study.js` é o sistema de estudo: domínio por tema e revisão espaçada. São funções puras, com testes.
 - `src/scene/board.js` é a memória em 3D (Three.js): células, blocos, ponteiros, chips e barras. Por cima de cada objeto há um botão HTML verdadeiro, para teclado e leitor de ecrã.
 - `src/ui/studyView.js` conduz as fases Ver, Prever, Sem pistas e Explicar. `src/ui/reviewView.js` é a revisão do dia.
-- `src/levels/partition.js`, `mergeSort.js` e `race.js` têm `play(ctx, input, { help })` e, se houver fase Ver, `demo(ctx, input)`. Os níveis de Recursão ainda usam a moldura 2D de `src/ui/levelView.js`.
+- `src/levels/partition.js`, `mergeSort.js` e `race.js` têm `play(ctx, input, { help })` e, se houver fase Ver, `demo(ctx, input)`. Os de Recursão estão em `hanoiPuzzle.js`, `hanoiRecursion.js` e `binarySearch.js`; as hastes, os discos e a pilha de chamadas em 3D vêm de `hanoiStage.js`.
 - `src/anim/scenes/` tem uma animação por pergunta, pelo id. Tudo o que vem antes de `film.answer()` aparece com a pergunta, por isso não pode revelar a resposta; o resto é a solução. Quando `draw` devolve um resultado, os testes comparam-no com a resposta do banco. Uma pergunta nova precisa de uma cena nova.
 - `src/anim/film.js` descreve os planos e `src/anim/player.js` mostra-os em SVG.
 - `src/engine/tree.js` tem as árvores (BST, AVL, percursos) e `src/levels/treeStage.js` põe-nas de pé na cena 3D. São a base de `bst.js`, `walks.js` e `avl.js`.

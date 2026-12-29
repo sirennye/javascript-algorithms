@@ -13,7 +13,7 @@ import {
 import { Snapshot } from './snapshot';
 
 const TINTS = {
-  base: '#d3efe3', low: '#6fdcae', high: '#ff9d7a', pivot: '#ffd35c', bad: '#f0476b', wait: '#8fc4ae',
+  base: '#d3efe3', low: '#6fdcae', high: '#ff9d7a', pivot: '#ffd35c', bad: '#f0476b', wait: '#8fc4ae', off: '#4f7a6a',
 };
 const WHITE = new Color('#ffffff');
 const LEDS = {
@@ -37,7 +37,7 @@ const spring = (t) => 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2;
 const CROUCH = 0.16;
 
 const textures = new Map();
-function textTexture(text, {
+export function textTexture(text, {
   color = '#fff', size = 150, width = 256, height = 256, disc,
 } = {}) {
   const key = [text, color, size, width, height, disc].join('|');
@@ -66,18 +66,18 @@ function textTexture(text, {
   return texture;
 }
 
-const solid = (color, options) => new MeshStandardMaterial({ color, roughness: 0.45, ...options });
-function rounded(width, height, depth, material, radius = 0.06) {
+export const solid = (color, options) => new MeshStandardMaterial({ color, roughness: 0.45, ...options });
+export function rounded(width, height, depth, material, radius = 0.06) {
   const mesh = new Mesh(new RoundedBoxGeometry(width, height, depth, 3, radius), material);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   return mesh;
 }
-const sticker = (texture, width, height) => new Mesh(
+export const sticker = (texture, width, height) => new Mesh(
   new PlaneGeometry(width, height),
   new MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }),
 );
-const onFloor = (mesh) => {
+export const onFloor = (mesh) => {
   mesh.rotation.x = -Math.PI / 2;
   return mesh;
 };
@@ -207,7 +207,7 @@ class Board {
 
   /** Distância entre células vizinhas da memória. */
   get pitch() {
-    return this.narrow ? 1.12 : 1.5;
+    return this.narrow || this.tight ? 1.12 : 1.5;
   }
 
   /** x da célula `index` numa fila de `length` células centrada no zero. */
@@ -218,6 +218,7 @@ class Board {
   clear() {
     if (this.leave) this.leave();
     this.slot = null;
+    this.tight = false;
     this.tweens = [];
     this.speed = 1;
     this.world.traverse((item) => {
@@ -687,16 +688,37 @@ class Board {
     body.position.y = height / 2 + 0.1;
     const number = sticker(textTexture(value, { color: '#08372a', size: ghost ? 230 : 170 }), 0.84, 0.84);
     number.position.set(0, height - (height > 1 ? 0.34 : 0.4), 0.51);
-    // O grupo diz onde o bloco está; o corpo, lá dentro, é que se inclina, encolhe e salta.
+    const reach = Math.min(0.72, this.pitch / 2);
+    this.piece(id, {
+      value,
+      at: { x, y, z },
+      height,
+      parts: [body, number],
+      material,
+      tint,
+      corners: ({ x: px, y: py, z: pz }) => [-reach, reach].flatMap(
+        (dx) => [0, height + 0.1].map((dy) => [px + dx, py + dy, pz + 0.5]),
+      ),
+      fall: ghost ? 0.35 : 2.4,
+    });
+  }
+
+  /**
+   * Peça que se mexe: bloco, disco, haste ou placa. Com `corners` tem um botão por cima.
+   * `fall` é a altura de onde cai ao aparecer; sem ele, já lá está.
+   */
+  piece(id, {
+    value = id, at, height, parts, material, tint, corners, fall,
+  }) {
+    // O grupo diz onde a peça está; o corpo, lá dentro, é que se inclina, encolhe e salta.
     const skin = new Group();
-    skin.add(body, number);
+    skin.add(...parts);
     const group = new Group();
     group.add(skin);
-    group.position.set(x, y, z);
+    group.position.set(at.x, at.y || 0, at.z || 0);
     this.world.add(group);
     const button = h('button', { type: 'button', class: 'spot', 'data-value': value }, h('span', {}, String(value)));
     button.disabled = true;
-    const reach = Math.min(0.72, this.pitch / 2);
     const block = {
       id, value, height, group, skin, material, button, tint,
     };
@@ -713,11 +735,9 @@ class Board {
     ['pointerenter', 'focus'].forEach((type) => button.addEventListener(type, () => hover(true)));
     ['pointerleave', 'blur'].forEach((type) => button.addEventListener(type, () => hover(false)));
     this.blocks.set(id, block);
-    this.spot(button, () => {
-      const { x: px, y: py, z: pz } = group.position;
-      return [-reach, reach].flatMap((dx) => [0, height + 0.1].map((dy) => [px + dx, py + dy, pz + 0.5]));
-    }, 44);
-    if (!calm.matches && this.renderer) this.arrive(block, ghost ? 0.35 : 2.4);
+    if (corners) this.spot(button, () => corners(group.position), 44);
+    this.draw();
+    if (fall && !calm.matches && this.renderer) this.arrive(block, fall);
   }
 
   /**
@@ -786,6 +806,13 @@ class Board {
     button.remove();
     await this.tween(calm.matches ? 1 : 220, (t) => group.scale.setScalar(1 - t * 0.98));
     group.removeFromParent();
+  }
+
+  /** Texto de um botão, para leitores de ecrã e para quando não há WebGL. */
+  name(id, text, aria = text) {
+    const { button } = this.blocks.get(id);
+    button.firstChild.textContent = text;
+    button.setAttribute('aria-label', aria);
   }
 
   /** Etiqueta redonda no canto de um bloco, ou nada com ''. */
@@ -941,6 +968,32 @@ class Board {
     });
   }
 
+  /** Tira a peça de uma haste por cima, leva-a até outra e deixa-a descer. `top` é a altura da passagem. */
+  hop(id, to, top, { ms = 860, size = 1 } = {}) {
+    const block = this.blocks.get(id);
+    const { group } = block;
+    const from = group.position.clone();
+    if (calm.matches) return this.tween(1, () => group.position.set(to.x, to.y, from.z));
+    // Se a peça já está levantada, não volta a subir.
+    const up = from.y > top - 0.05 ? 0 : 0.3;
+    const down = 0.72;
+    const across = (t) => Math.min(1, Math.max(0, (t - up) / (down - up)));
+    const lean = Math.sign(to.x - from.x) * 0.16;
+    block.moving = (block.moving || 0) + 1;
+    this.bend(block, ms, (t) => ({ lean: Math.sin(across(t) * Math.PI * 2) * lean }));
+    return this.tween(ms, (t) => {
+      const part = across(t);
+      group.position.x = from.x + (to.x - from.x) * glide(part);
+      if (t < up) group.position.y = from.y + (top - from.y) * (1 - (1 - t / up) ** 2);
+      else if (t < down) group.position.y = top + Math.sin(part * Math.PI) * 0.3;
+      else group.position.y = top + (to.y - top) * ((t - down) / (1 - down)) ** 2;
+      if (t < 1) return;
+      block.moving -= 1;
+      this.ripple(to.x, from.z, size, to.y);
+      this.settleDown(block, 0.16);
+    });
+  }
+
   /** O chip cai do alto e assenta na placa, `after` milissegundos depois. */
   land(group, after) {
     const [high, fall] = [9, 620];
@@ -956,13 +1009,13 @@ class Board {
   }
 
   /** Onda de luz no sítio onde um bloco pousa. */
-  ripple(x, z, size = 1) {
+  ripple(x, z, size = 1, y = 0) {
     if (calm.matches || !this.renderer) return;
     const material = new MeshBasicMaterial({
       color: '#7dffd0', transparent: true, depthWrite: false, blending: AdditiveBlending,
     });
     const ring = onFloor(new Mesh(new RingGeometry(0.86, 1, 48), material));
-    ring.position.set(x, 0.14, z);
+    ring.position.set(x, y + 0.14, z);
     this.world.add(ring);
     this.tween(460, (t) => {
       ring.scale.setScalar(size * (0.6 + ease(t) * 1.1));
@@ -1019,8 +1072,11 @@ class Board {
       this.draw();
       return Promise.resolve();
     }
-    const from = beam.position.x;
-    return this.tween(calm.matches ? 1 : 300, (t) => { beam.position.x = from + (x - from) * spring(t); });
+    const from = beam.position.clone();
+    return this.tween(calm.matches ? 1 : 300, (t) => {
+      beam.position.x = from.x + (x - from.x) * spring(t);
+      beam.position.z = from.z + (z - from.z) * spring(t);
+    });
   }
 
   /** Conjunto de barras finas para a corrida. Devolve show(array, { hot, color }). */

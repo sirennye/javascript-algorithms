@@ -232,29 +232,7 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
 .why p { max-width: 68ch; }
 .note { color: var(--suave); }
 
-/* Níveis da Recursão, ainda em 2D */
-.board { display: grid; gap: 16px; }
-/* Bancada: uma placa perfurada, à altura das cenas 3D. */
-.hanoi, .array { height: clamp(290px, 54svh, 580px); padding: 20px clamp(12px, 2vw, 28px); border-radius: 6px; background: radial-gradient(circle, #1b4a39 1.5px, transparent 2px) 0 0 / 24px 24px, var(--fundo); }
-.array { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px; align-items: end; }
-.cell { display: grid; justify-items: center; }
-.tile { width: 100%; height: calc(56px + (54svh - 220px) * var(--v)); max-height: 400px; min-height: 56px; padding: 0; font-weight: 700; font-size: clamp(20px, 2vw, 28px); line-height: 1; border: 0; border-bottom: 6px solid #8dbda9; border-radius: 8px; background: var(--bloco); color: var(--tinta); transition: height .45s cubic-bezier(.2, .8, .2, 1), background-color .25s, color .25s, translate .2s cubic-bezier(.2, .8, .2, 1); }
-.tile:not(:disabled):hover { background: #fff; translate: 0 -6px; }
-.mark { font-weight: 700; font-size: 18px; height: 1.6em; white-space: nowrap; color: var(--ouro); }
-.index { font-size: 15px; font-variant-numeric: tabular-nums; color: var(--suave); margin-top: 6px; }
-/* Fora de [l, r]: a casa encolhe e apaga-se, mas o valor continua legível. */
-.cell.out .tile { height: 56px; background: var(--placa); border-color: var(--pista); color: var(--suave); }
-.cell.seen .tile { background: var(--ouro); border-color: #b98a16; color: var(--tinta); }
-.hanoi { padding-bottom: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 10px solid #f0b94a; --alto: min(64px, (54svh - 130px) / var(--n)); }
-.pole { background: none; border: 0; padding: 0 4px; border-radius: 6px 6px 0 0; display: grid; grid-template-rows: auto minmax(0, 1fr); transition: background-color .15s; }
-.pole:hover, .pole.held { background: var(--placa); }
-.discs { position: relative; height: 100%; display: flex; flex-direction: column-reverse; align-items: center; width: 100%; }
-.discs::before { content: ''; position: absolute; inset: 0 auto 0 calc(50% - 5px); width: 10px; background: #f0b94a; }
-.disc { position: relative; height: calc(var(--alto) - 3px); margin-top: 3px; border-bottom: 5px solid #8dbda9; border-radius: 8px; width: calc(26% + 72% * var(--size)); display: grid; place-items: center; font-weight: 700; color: var(--tinta); }
-.disc.odd { background: var(--bloco); }
-.disc.even { background: var(--coral); border-color: #b85a38; }
-.pole.held .disc:last-child { translate: 0 -14px; }
-.pole-name { font-weight: 700; font-size: 22px; text-align: center; order: -1; margin: 4px 0 8px; }
+/* Chamadas da pesquisa binária */
 .stack { min-height: 172px; margin-top: 20px; }
 .frames { list-style: none; margin: 8px 0 0; padding: 0; }
 .frames li { width: fit-content; padding: 3px 14px; background: var(--placa); margin-top: 3px; border-radius: 6px; }
@@ -285,10 +263,6 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
   .stage3d .scene::after { background: linear-gradient(#03130e, #03130ed9 34%, transparent 52%, transparent 92%, #03130ecc); }
   .map { height: 118vw; min-height: 0; max-height: 1000px; }
   .play { grid-template-columns: minmax(0, 1fr); }
-  .array { grid-template-columns: repeat(6, minmax(0, 1fr)); height: auto; gap: 4px 6px; padding: 8px 12px 14px; }
-  .tile { height: calc(48px + 56px * var(--v)); min-height: 48px; }
-  .cell.out .tile { height: 48px; }
-  .hanoi { height: clamp(260px, 38svh, 380px); --alto: min(48px, (38svh - 110px) / var(--n)); }
 }
 @media (min-width: 561px) and (max-width: 900px) {
   /* O texto ocupa menos altura do que no telemóvel: o mapa começa mais acima. */

@@ -3,11 +3,56 @@ const about = (tema) => (id, enunciado, opcoes, resposta, explicacao) => ({
   id, tema, tipo: 'escolha', enunciado, opcoes, resposta, explicacao,
 });
 
+const rec = about('recursão');
 const choice = about('ordenação');
 const bst = about('BST');
 const avl = about('AVL');
 
 export const EXPLAIN = {
+  'hanoi-3': [
+    rec('exp-hanoi-1', 'Quantos movimentos leva, no mínimo, uma torre de Hanói com n discos?', [
+      '2ⁿ − 1', '2n − 1', 'n²', 'n log n',
+    ], 0, 'Com 1 disco é 1 movimento, com 2 são 3 e com 3 são 7. Cada disco a mais duplica o número e junta 1.'),
+    rec('exp-hanoi-2', 'Quando é que o disco maior pode ir de A para C?', [
+      'Quando todos os outros estão em B', 'Logo no primeiro movimento', 'Quando o disco 1 está em C', 'Quando B está vazia',
+    ], 0, 'Não pode haver nada em cima dele, e em C não pode haver um disco menor. Só sobra a haste B para todos os outros.'),
+    rec('exp-hanoi-3', 'Juntas um disco à torre. O que acontece ao número mínimo de movimentos?', [
+      'Passa a ser o dobro mais 1', 'Aumenta 1', 'Aumenta 2', 'Passa a ser o quadrado',
+    ], 0, 'Os discos de cima mudam de haste duas vezes, e o novo disco maior muda uma: 2 × antes + 1.'),
+  ],
+  'hanoi-recursao': [
+    rec('exp-pilha-1', 'O que faz o caso base de hanoi(n)?', [
+      'Move um disco e não chama mais ninguém', 'Chama hanoi(n − 1)', 'Devolve a torre à haste de origem', 'Move os n discos de uma vez',
+    ], 0, 'Com n = 1 o disco pode ir direto para o destino. Como não há mais chamadas, a recursão termina.'),
+    rec('exp-pilha-2', 'Quantas chamadas estão, no máximo, ao mesmo tempo na pilha durante hanoi(n)?', [
+      'n', '2ⁿ − 1', 'n²', 'log n',
+    ], 0, 'De cada chamada para a seguinte o n desce 1, até chegar a 1. As outras chamadas já acabaram ou ainda não começaram.'),
+    rec('exp-pilha-3', 'Que recorrência descreve o tempo de hanoi(n)?', [
+      'T(n) = 2T(n − 1) + O(1)', 'T(n) = T(n − 1) + O(n)', 'T(n) = 2T(n/2) + O(n)', 'T(n) = T(n/2) + O(1)',
+    ], 0, 'São duas chamadas com n − 1 discos e um movimento pelo meio. A solução é O(2ⁿ).'),
+  ],
+  'pesquisa-binaria': [
+    rec('exp-pesq-1', 'Quantos elementos visita a pesquisa binária, no pior caso, num array de 1000 elementos?', [
+      '10', '100', '500', '1000',
+    ], 0, 'A cada passo sobra, no máximo, metade: 1000, 500, 250 e assim até 1. São 10 passos, porque 2¹⁰ = 1024.'),
+    rec('exp-pesq-2', 'Porque é que a pesquisa binária precisa do array ordenado?', [
+      'Para poder deitar fora metade sem a ver', 'Para não gastar memória', 'Para o elemento do meio ser a média', 'Não precisa, só fica mais rápida',
+    ], 0, 'Se A[m] é menor do que x, tudo o que está à esquerda também é. Sem ordem, x podia estar em qualquer dos lados.'),
+    rec('exp-pesq-3', 'Como é que a função sabe que x não está no array?', [
+      'Quando l passa a ser maior do que r', 'Quando m chega a 0', 'Depois de ver os n elementos', 'Quando A[m] é maior do que x',
+    ], 0, 'Entre l e r está tudo o que falta ver. Com l > r já não falta nada, e a função devolve −1.'),
+  ],
+  'hanoi-5': [
+    rec('exp-desafio-1', 'Um movimento por segundo: quanto tempo leva, no mínimo, uma torre de 10 discos?', [
+      'Cerca de 17 minutos', '10 segundos', 'Cerca de 2 minutos', 'Cerca de 3 horas',
+    ], 0, 'São 2¹⁰ − 1 = 1023 movimentos, ou seja, 1023 segundos. Com 20 discos já seriam 12 dias.'),
+    rec('exp-desafio-2', 'Na solução mais curta, quando é que se mexe o disco 1?', [
+      'Movimento sim, movimento não', 'Em todos os movimentos', 'Só no primeiro e no último', 'Uma vez por cada disco',
+    ], 0, 'Mexer o disco 1 duas vezes seguidas seria desperdício. Entre duas vezes dele há sempre um só movimento possível com outro disco.'),
+    rec('exp-desafio-3', 'Na solução mais curta com 5 discos, quantas vezes se mexe o disco maior?', [
+      '1', '5', '16', '31',
+    ], 0, 'O disco 5 vai direto de A para C. Cada disco acima mexe-se o dobro das vezes do que está por baixo: 1, 2, 4, 8 e 16.'),
+  ],
   partition: [
     choice('exp-part-1', 'Com o pivô sempre à direita, que array de n elementos distintos leva o quicksort ao pior caso?', [
       'Um array já ordenado', 'Um array baralhado', 'Um array em que o pivô fica sempre a meio', 'Nenhum: é sempre O(n log n)',

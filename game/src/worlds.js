@@ -8,10 +8,16 @@ import bst from './levels/bst';
 import walks from './levels/walks';
 import avl from './levels/avl';
 
-/** Níveis com as fases de estudo e cena 3D. São os que entram na revisão do dia. */
+/** Níveis com as fases de estudo e cena 3D, pela ordem das aulas. São os que entram na revisão do dia. */
+const RECURSION = [
+  hanoiPuzzle({ id: 'hanoi-3', title: '3 discos, 7 movimentos', discs: 3 }),
+  hanoiRecursion,
+  binarySearch,
+  hanoiPuzzle({ id: 'hanoi-5', title: 'Desafio: 5 discos, 31 movimentos', discs: 5 }),
+];
 const SORTING = [partition, mergeSort, race];
 const TREES = [bst, walks, avl];
-export const STUDY_LEVELS = [...SORTING, ...TREES];
+export const STUDY_LEVELS = [...RECURSION, ...SORTING, ...TREES];
 
 /** Os mundos seguem a ordem das aulas. Os que não têm níveis já têm exame. */
 export const WORLDS = [
@@ -24,12 +30,7 @@ export const WORLDS = [
     name: 'Recursão',
     weeks: 'Semana 2',
     themes: ['recursão'],
-    levels: [
-      hanoiPuzzle({ id: 'hanoi-3', title: '3 discos, 7 movimentos', discs: 3 }),
-      hanoiRecursion,
-      binarySearch,
-      hanoiPuzzle({ id: 'hanoi-5', title: 'Desafio: 5 discos, 31 movimentos', discs: 5 }),
-    ],
+    levels: RECURSION,
   },
   {
     id: 3, chip: 'Ordenação', name: 'Ordenação', weeks: 'Semana 4', themes: ['ordenação'], levels: SORTING,

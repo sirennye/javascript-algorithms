@@ -1,10 +1,32 @@
 import { h } from '../ui/dom';
 import { WIDTH } from './film';
 
-const MOVE = 480;
+const MOVE = 520;
+/** Atraso entre peças que aparecem no mesmo plano, com um teto para a fila não se arrastar. */
+const GAP = 45;
+const LATEST = 260;
 const NUMBERS = ['x', 'y', 'w', 'h', 'r', 'opacity', 'reveal', 'bend'];
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
+/** Passa um pouco do tamanho certo e volta. */
+const pop = (t) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;
+const solid = ({ kind }) => kind === 'box' || kind === 'dot';
+
+/**
+ * Peças da mesma fila que se cruzam passam em arcos opostos, para se ver qual foi para onde.
+ * Devolve a altura do arco de cada uma.
+ */
+function crossings(entries) {
+  const movers = entries.filter(({ from, to }) => solid(to) && from.x !== undefined && from.opacity > 0
+    && Math.abs(from.x - to.x) > 8 && Math.abs(from.y - to.y) < 4);
+  return new Map(movers.filter((one) => movers.some((two) => Math.abs(one.to.y - two.to.y) < 4
+    && (one.from.x - two.from.x) * (one.to.x - two.to.x) < 0)).map((entry) => {
+    const { from, to } = entry;
+    const size = to.kind === 'box' ? to.h : to.r * 2;
+    const high = Math.min(size * 0.75 + 4, Math.max(0, to.y - size / 2 - 3));
+    return [entry, to.x > from.x ? -high : high];
+  }));
+}
 
 function svg(tag, attributes = {}) {
   const element = document.createElementNS('http://www.w3.org/2000/svg', tag);
@@ -120,15 +142,21 @@ export function filmPlayer(film, { cover = false } = {}) {
   let visible = false;
 
   const paint = (part) => {
-    const t = ease(Math.min(1, clock / MOVE));
+    const progress = (delay) => Math.max(0, Math.min(1, (clock - delay) / MOVE));
     const places = new Map();
     const moved = new Set();
     live.forEach((entry, id) => {
-      const { from, to, now } = entry;
+      const {
+        from, to, now, delay = 0,
+      } = entry;
+      const time = progress(delay);
+      const t = ease(time);
       if (entry.fresh || NUMBERS.some((key) => to[key] !== undefined && from[key] !== to[key])) moved.add(id);
       NUMBERS.forEach((key) => {
         if (to[key] !== undefined) now[key] = from[key] === undefined ? to[key] : from[key] + (to[key] - from[key]) * t;
       });
+      if (entry.arc) now.y += Math.sin(t * Math.PI) * entry.arc;
+      entry.scale = entry.born ? 0.5 + pop(time) * 0.5 : 1;
       places.set(id, { ...to, ...now });
     });
     live.forEach((entry, id) => {
@@ -137,7 +165,7 @@ export function filmPlayer(film, { cover = false } = {}) {
       if (!moved.has(id) && !(item.kind === 'link' && (moved.has(item.from) || moved.has(item.to)))) return;
       entry.fresh = false;
       entry.group.style.opacity = item.opacity;
-      if (item.x !== undefined) entry.group.setAttribute('transform', `translate(${item.x} ${item.y})`);
+      if (item.x !== undefined) entry.group.setAttribute('transform', `translate(${item.x} ${item.y})${entry.scale === 1 ? '' : ` scale(${entry.scale})`}`);
       if (item.kind === 'link') paintLink(entry.parts, item, places);
       else PAINT[item.kind](entry.parts, item);
       if (part && item.opacity === 0 && !shots[at].items.has(id)) {
@@ -149,7 +177,8 @@ export function filmPlayer(film, { cover = false } = {}) {
 
   const show = (index, jump) => {
     at = index;
-    clock = jump ? MOVE : 0;
+    clock = jump ? MOVE + LATEST : 0;
+    let born = 0;
     const { items } = shots[at];
     items.forEach((item, id) => {
       let entry = live.get(id);
@@ -167,12 +196,17 @@ export function filmPlayer(film, { cover = false } = {}) {
       entry.fresh = true;
       entry.from = { ...entry.now };
       entry.to = item;
+      entry.born = solid(item) && !entry.from.opacity && !jump;
+      entry.delay = entry.born ? Math.min(LATEST, born * GAP) : 0;
+      if (entry.born) born += 1;
     });
     live.forEach((entry, id) => {
       if (items.has(id)) return;
       entry.from = { ...entry.now };
-      entry.to = { ...entry.to, opacity: 0 };
+      Object.assign(entry, { to: { ...entry.to, opacity: 0 }, delay: 0, born: false });
     });
+    const arcs = jump ? new Map() : crossings([...live.values()]);
+    live.forEach((entry) => { entry.arc = arcs.get(entry) || 0; });
     caption.textContent = shots[at].caption;
     paint(jump);
   };
@@ -200,8 +234,9 @@ export function filmPlayer(film, { cover = false } = {}) {
       const before = clock;
       clock += last ? Math.min(100, now - last) : 0;
       last = now;
-      if (before < MOVE) paint(clock >= MOVE);
-      if (clock < shots[at].ms + (at === shots.length - 1 && loop ? 1600 : 0)) return;
+      if (before < MOVE + LATEST) paint(clock >= MOVE + LATEST);
+      const closing = at === shots.length - 1;
+      if (clock < Math.max(shots[at].ms, closing ? MOVE + LATEST : 0) + (closing && loop ? 1600 : 0)) return;
       if (at < shots.length - 1) show(at + 1);
       else if (loop) show(0);
       else {

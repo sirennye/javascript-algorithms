@@ -15,12 +15,13 @@ import { Snapshot } from './snapshot';
 const TINTS = {
   base: '#d3efe3', low: '#6fdcae', high: '#ff9d7a', pivot: '#ffd35c', bad: '#f0476b', wait: '#8fc4ae',
 };
+const WHITE = new Color('#ffffff');
 const LEDS = {
   novo: '#7d8c86', visto: '#dff7ec', praticado: '#6fdcae', dominado: '#ffd35c',
 };
 const GOLD = { color: COLORS.gold, metalness: 0.9, roughness: 0.3 };
 /** Cor do fundo atrás da placa, igual à do CSS (--noite). */
-const NIGHT = '#04261b';
+const NIGHT = '#03130e';
 /** Teto de pontos por imagem, para ecrãs grandes de alta densidade. */
 const MOST_PIXELS = 3.2e6;
 /** Camada das luzes que correm: desenha-se à parte da cena parada. */
@@ -28,6 +29,12 @@ const LIGHTS = 1;
 const STILL_KEY = 'proximo-passo:luzes-paradas';
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
+/** Horizontal de um salto: arranca e trava com menos força do que `ease`, para o arco ser redondo. */
+const glide = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
+/** Passa um pouco do sítio e volta. */
+const spring = (t) => 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2;
+/** Parte inicial de um salto, em que o bloco se agacha para ganhar balanço. */
+const CROUCH = 0.16;
 
 const textures = new Map();
 function textTexture(text, {
@@ -131,7 +138,7 @@ class Board {
     renderer.domElement.addEventListener('webglcontextrestored', () => this.draw());
     this.element.prepend(renderer.domElement);
     scene.environment = new PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environmentIntensity = 0.5;
+    scene.environmentIntensity = 0.42;
     scene.fog = new Fog(NIGHT, 30, 60);
     // Luz principal quente, da esquerda, e um contraluz frio que recorta os blocos do fundo.
     const sun = new DirectionalLight('#fff0d6', 2.1);
@@ -142,7 +149,7 @@ class Board {
     sun.shadow.normalBias = 0.03;
     sun.shadow.radius = 5;
     this.sun = sun;
-    const rim = new DirectionalLight('#7dffd0', 1.5);
+    const rim = new DirectionalLight('#7dffd0', 1);
     rim.position.set(8, 6, -12);
     this.rim = rim;
     scene.add(sun, rim, boardFloor());
@@ -229,6 +236,7 @@ class Board {
     this.light = null;
     this.spots = [];
     this.picked = null;
+    this.arriving = 0;
     this.draw();
   }
 
@@ -672,15 +680,18 @@ class Board {
     body.position.y = height / 2 + 0.1;
     const number = sticker(textTexture(value, { color: '#08372a', size: ghost ? 230 : 170 }), 0.84, 0.84);
     number.position.set(0, height - (height > 1 ? 0.34 : 0.4), 0.51);
+    // O grupo diz onde o bloco está; o corpo, lá dentro, é que se inclina, encolhe e salta.
+    const skin = new Group();
+    skin.add(body, number);
     const group = new Group();
-    group.add(body, number);
+    group.add(skin);
     group.position.set(x, y, z);
     this.world.add(group);
     const button = h('button', { type: 'button', class: 'spot', 'data-value': value }, h('span', {}, String(value)));
     button.disabled = true;
     const reach = Math.min(0.72, this.pitch / 2);
     const block = {
-      id, value, height, group, material, button, tint,
+      id, value, height, group, skin, material, button, tint,
     };
     button.addEventListener('click', () => {
       const answer = this.picked;
@@ -699,16 +710,62 @@ class Board {
       const { x: px, y: py, z: pz } = group.position;
       return [-reach, reach].flatMap((dx) => [0, height + 0.1].map((dy) => [px + dx, py + dy, pz + 0.5]));
     }, 44);
+    if (!calm.matches && this.renderer) this.arrive(block, ghost ? 0.35 : 2.4);
+  }
+
+  /**
+   * Pose do corpo durante um movimento. Só a mais recente manda: um movimento novo
+   * interrompe o balanço do anterior sem deixar o bloco torto.
+   */
+  bend(block, ms, shape) {
+    const mine = {};
+    Object.assign(block, { mine });
+    block.skin.visible = true;
+    return this.tween(ms, (t) => {
+      if (block.mine !== mine) return;
+      const {
+        tall = 1, lean = 0, tip = 0, y = 0,
+      } = t < 1 ? shape(t) : {};
+      const { skin } = block;
+      const wide = 1 / Math.sqrt(tall);
+      skin.scale.set(wide, tall, wide);
+      skin.rotation.set(tip, 0, lean);
+      skin.position.y = y;
+    });
+  }
+
+  /** Amortece a chegada: encolhe, estica e pára. */
+  settleDown(block, amount) {
+    return this.bend(block, 300, (t) => ({ tall: 1 - amount * Math.sin(t * Math.PI * 2) * (1 - t) }));
+  }
+
+  /** Bloco novo: cai no lugar, logo a seguir ao anterior. */
+  arrive(block, high) {
+    const { skin } = block;
+    const after = this.arriving * 45;
+    const fall = 300;
+    this.arriving += 1;
+    const landed = this.bend(block, after + fall, (t) => {
+      const part = Math.max(0, (t * (after + fall) - after) / fall);
+      skin.visible = part > 0;
+      return { y: high * (1 - part ** 2), tall: 1.08 };
+    });
+    skin.visible = false;
+    landed.then(() => {
+      this.arriving = Math.max(0, this.arriving - 1);
+      // Se entretanto já se está a mexer, não o interrompe.
+      if (!block.moving) this.settleDown(block, 0.1);
+    });
   }
 
   /** Sinal gravado na base de um bloco, para o grupo não depender só da cor. */
   sign(id, text) {
-    const { group, button, mark } = this.blocks.get(id);
+    const { skin, button, mark } = this.blocks.get(id);
     if (mark) return;
     const plate = sticker(textTexture(text, { color: '#04261b', size: 230 }), 0.62, 0.62);
     plate.renderOrder = 1;
     plate.position.set(0, 0.42, 0.52);
-    group.add(plate);
+    skin.add(plate);
     button.dataset.sign = text;
     this.blocks.get(id).mark = plate;
     this.draw();
@@ -732,7 +789,7 @@ class Board {
     if (text) {
       block.note = sticker(textTexture(text, { color, size: 130, disc: '#04261b' }), 0.56, 0.56);
       block.note.position.set(0.5, block.height + 0.06, 0.56);
-      block.group.add(block.note);
+      block.skin.add(block.note);
     }
     this.draw();
   }
@@ -796,7 +853,10 @@ class Board {
     }
     const from = this.light.position.clone();
     const to = new Vector3(x, y, z);
-    return this.tween(calm.matches ? 1 : ms, (t) => this.light.position.lerpVectors(from, to, ease(t)));
+    return this.tween(calm.matches ? 1 : ms, (t) => {
+      this.light.position.lerpVectors(from, to, ease(t));
+      this.light.position.z += Math.sin(t * Math.PI) * 0.35;
+    });
   }
 
   label(id, text) {
@@ -825,20 +885,52 @@ class Board {
     block.button.dataset.tint = name;
     const from = block.material.color.clone();
     const to = new Color(TINTS[name]);
-    this.tween(calm.matches ? 1 : 260, (t) => block.material.color.copy(from).lerp(to, t));
+    this.tween(calm.matches ? 1 : 260, (t) => {
+      // Um clarão a meio da mudança chama o olhar para o bloco que mudou de grupo.
+      block.material.color.copy(from).lerp(to, t).lerp(WHITE, Math.sin(t * Math.PI) * 0.45);
+    });
   }
 
-  /** Leva o bloco até { x, y, z } num arco com a altura `lift` e o desvio `out` para a frente. */
+  /**
+   * Leva o bloco até { x, y, z }. Com `lift` ou `out` salta: agacha-se, voa num arco e amortece ao pousar.
+   * Sem eles desliza, inclinado para trás no arranque e para a frente na travagem.
+   */
   move(id, to, { ms = 520, lift = 0, out = 0 } = {}) {
-    const { group } = this.blocks.get(id);
+    const block = this.blocks.get(id);
+    const { group } = block;
     const from = group.position.clone();
     const end = new Vector3(to.x ?? from.x, to.y ?? 0, to.z ?? from.z);
-    return this.tween(calm.matches ? 1 : ms, (t) => {
-      group.position.lerpVectors(from, end, ease(t));
-      const arc = Math.sin(ease(t) * Math.PI);
+    if (calm.matches) return this.tween(1, () => group.position.copy(end));
+    const [dx, dz] = [end.x - from.x, end.z - from.z];
+    const jump = Boolean(lift || out);
+    const far = from.distanceTo(end);
+    if (!jump && far < 0.01) return this.wait(ms);
+    const start = jump ? CROUCH : 0;
+    const flight = (t) => Math.max(0, (t - start) / (1 - start));
+    const lean = Math.sign(dx) * Math.min(0.2, Math.abs(dx) * 0.09);
+    const tip = Math.sign(dz) * Math.min(0.2, Math.abs(dz) * 0.07) + (out ? 0.12 : 0);
+    block.moving = (block.moving || 0) + 1;
+    this.bend(block, ms, (t) => {
+      const part = flight(t);
+      if (!part) return { tall: 1 - Math.sin((t / start) * (Math.PI / 2)) * 0.12 };
+      const sway = Math.sin(part * Math.PI * 2);
+      return {
+        tall: 1 + (jump ? Math.sin(part * Math.PI) * 0.1 - Math.max(0, 1 - part * 6) * 0.12 : 0),
+        lean: sway * lean,
+        tip: -sway * tip,
+      };
+    });
+    return this.tween(ms, (t) => {
+      const part = flight(t);
+      group.position.lerpVectors(from, end, jump ? glide(part) : ease(part));
+      // Parábola: sobe a travar e desce a acelerar, como um objeto com peso.
+      const arc = 4 * part * (1 - part);
       group.position.y += arc * lift;
       group.position.z += arc * out;
-      if (t === 1 && lift && !end.y) this.ripple(end.x, end.z);
+      if (t < 1) return;
+      block.moving -= 1;
+      if (lift && !end.y) this.ripple(end.x, end.z);
+      this.settleDown(block, jump ? 0.12 : 0.05);
     });
   }
 
@@ -888,11 +980,8 @@ class Board {
   }
 
   shake(id) {
-    const { group } = this.blocks.get(id);
-    const { x } = group.position;
-    return this.tween(calm.matches ? 1 : 320, (t) => {
-      group.position.x = x + Math.sin(t * Math.PI * 5) * 0.12 * (1 - t);
-    });
+    const block = this.blocks.get(id);
+    return this.bend(block, calm.matches ? 1 : 380, (t) => ({ lean: Math.sin(t * Math.PI * 5) * 0.14 * (1 - t) }));
   }
 
   /** Ponteiro: um feixe de luz sobre a célula, com o nome no chão. */
@@ -924,7 +1013,7 @@ class Board {
       return Promise.resolve();
     }
     const from = beam.position.x;
-    return this.tween(calm.matches ? 1 : 260, (t) => { beam.position.x = from + (x - from) * ease(t); });
+    return this.tween(calm.matches ? 1 : 300, (t) => { beam.position.x = from + (x - from) * spring(t); });
   }
 
   /** Conjunto de barras finas para a corrida. Devolve show(array, { hot, color }). */
@@ -938,16 +1027,30 @@ class Board {
     this.world.add(mesh);
     const matrix = new Matrix4();
     const color = new Color();
-    return (array, { hot = [], tint = 'base' } = {}) => {
+    // As barras crescem e encolhem até ao valor novo, em vez de saltarem.
+    const sizes = Array(count).fill(calm.matches ? null : 0);
+    let turn = 0;
+    const place = (array, part) => {
       array.forEach((value, index) => {
-        const size = (value / count) * height;
+        const goal = (value / count) * height;
+        sizes[index] = sizes[index] === null ? goal : sizes[index] + (goal - sizes[index]) * part;
+        const size = Math.max(0.01, sizes[index]);
         matrix.makeScale(1, size, 1).setPosition(x + (index + 0.5) * step - width / 2, size / 2, z);
         mesh.setMatrixAt(index, matrix);
-        mesh.setColorAt(index, color.set(hot.includes(value) ? TINTS.bad : TINTS[tint]));
       });
       mesh.instanceMatrix.needsUpdate = true;
+    };
+    return (array, { hot = [], tint = 'base' } = {}) => {
+      array.forEach((value, index) => {
+        mesh.setColorAt(index, color.set(hot.includes(value) ? TINTS.bad : TINTS[tint]));
+      });
       mesh.instanceColor.needsUpdate = true;
-      this.draw();
+      turn += 1;
+      const mine = turn;
+      const first = turn === 1;
+      this.tween(calm.matches ? 1 : 260, (t) => {
+        if (mine === turn) place(array, t === 1 || calm.matches ? 1 : (first && t * 0.4) || 0.35);
+      });
     };
   }
 }

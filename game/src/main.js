@@ -106,12 +106,14 @@ function homeView() {
 }
 
 function worldView(world) {
+  let order = -1;
   const item = (href, title, summary, state, cover, extra) => {
     // O desenho anima ao aparecer e outra vez ao passar o rato ou chegar com o teclado.
     const player = filmPlayer(coverOf(cover), { cover: true });
     player.play('solve');
     const replay = () => player.play('solve');
-    return h('li', {}, h(
+    order += 1;
+    return h('li', { style: `--n:${order}` }, h(
       'a',
       { href, onpointerenter: replay, onfocus: replay },
       player.element,

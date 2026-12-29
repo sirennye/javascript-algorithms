@@ -6,7 +6,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export const COLORS = {
-  gold: '#f0b94a', trace: '#12795a', dark: '#161d1b', steel: '#c4d0cc', copper: '#c9743a', silk: '#a9d8c5',
+  gold: '#f0b94a', trace: '#0f6a4e', dark: '#161d1b', steel: '#c4d0cc', copper: '#c9743a', silk: '#a9d8c5',
 };
 
 /** Materiais partilhados por todas as cenas: não se deitam fora ao limpar a cena. */
@@ -238,7 +238,7 @@ export function boardFloor() {
     return made;
   };
   const map = texture({
-    base: '#04382a', line: '#0a4d39', hole: '#6f5a28', silk: 'rgba(190,230,214,.16)',
+    base: '#032219', line: '#083528', hole: '#6f5a28', silk: 'rgba(190,230,214,.16)',
   });
   map.colorSpace = SRGBColorSpace;
   // O verniz é menos brilhante do que as pistas e os furos: a luz desliza por eles.
@@ -254,7 +254,7 @@ export function boardFloor() {
     pen.fillRect(0, 0, size, size);
   });
   const floor = new Mesh(new PlaneGeometry(75, 75), new MeshStandardMaterial({
-    map, roughnessMap, alphaMap, transparent: true, depthWrite: false, metalness: 0.15,
+    color: '#9db8ad', map, roughnessMap, alphaMap, transparent: true, depthWrite: false, metalness: 0.15,
   }));
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;

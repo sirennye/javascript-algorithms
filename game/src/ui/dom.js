@@ -32,7 +32,15 @@ export function moveSmoothly(container, change) {
       { translate: `${x}px ${y}px` },
       { translate: `${x / 2}px ${y / 2 + lift}px` },
       { translate: '0 0' },
-    ], { duration: 340, easing: 'ease-in-out' });
+    ], { duration: 380, easing: 'cubic-bezier(.3, .1, .2, 1)' });
+  });
+}
+
+/** Repete a animação de um elemento quando chega outra mensagem do mesmo tipo. */
+export function replay(element) {
+  element.getAnimations().forEach((animation) => {
+    animation.currentTime = 0;
+    animation.play();
   });
 }
 

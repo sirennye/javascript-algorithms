@@ -1,4 +1,4 @@
-import { badge, h } from './dom';
+import { badge, h, replay } from './dom';
 import { savePracticed, status } from './progress';
 
 /** Moldura dos níveis ainda sem cena 3D (mundo da Recursão): pergunta, tabuleiro e comentário. */
@@ -21,6 +21,7 @@ export function levelView({ world, level }, again = false) {
   const say = (text, kind = '') => {
     feedback.textContent = text;
     feedback.className = `feedback ${kind}`;
+    replay(feedback);
   };
 
   const api = {

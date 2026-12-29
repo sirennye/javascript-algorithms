@@ -11,7 +11,7 @@ const HINTS = {
 /** Campo de resposta de uma pergunta do banco: opções ou texto. */
 export function answerField(question, value, onAnswer) {
   if (question.tipo === 'escolha') {
-    return h('fieldset', {}, h('legend', { class: 'hidden' }, 'Opções'), question.opcoes.map((option, index) => h('label', { class: 'option' }, [
+    return h('fieldset', {}, h('legend', { class: 'hidden' }, 'Opções'), question.opcoes.map((option, index) => h('label', { class: 'option', style: `--n:${index}` }, [
       h('input', {
         type: 'radio', name: 'resposta', id: `opcao-${index}`, checked: value === index, onchange: () => onAnswer(index),
       }),

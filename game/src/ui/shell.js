@@ -1,6 +1,6 @@
 import { getBoard } from '../scene/board';
 import { codePanel } from './board';
-import { h } from './dom';
+import { h, replay } from './dom';
 
 /** Ecrã de jogo: pergunta, cena 3D, comentário, comandos e código. É o `ctx` que os níveis recebem. */
 export function shell({ title, back, backText }) {
@@ -43,6 +43,7 @@ export function shell({ title, back, backText }) {
     say(text, kind = '') {
       feedback.textContent = text;
       feedback.className = `feedback ${kind}`;
+      replay(feedback);
     },
     hit: (text) => ctx.say(text, 'hit'),
     miss(text) {

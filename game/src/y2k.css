@@ -111,5 +111,6 @@ progress::-webkit-progress-value { background: linear-gradient(#f3ffb4, #d2f24a 
   .intro .logo { margin: 22px 0 24px 10px; font-size: clamp(38px, 11.5vw, 64px); }
 }
 @media (min-width: 561px) and (max-width: 900px) {
-  .stage3d .scene::after { background: linear-gradient(#070b26, #070b26d9 28%, transparent 38%, transparent 92%, #070b26cc); }
+  .stage3d .scene::after { background: linear-gradient(#070b26, #070b26e6 32%, transparent 42%, transparent 92%, #070b26cc); }
+  .intro { padding-bottom: 96px; }
 }

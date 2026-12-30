@@ -58,6 +58,20 @@ export const voice = {
   miss: () => play(0.55, 0, 150, 0.005, 0.06, 0.2, 1, 1, -0.6),
 };
 
+export const soundOn = () => on;
+
+/** Liga ou desliga o som e guarda a escolha. */
+export async function setSound(yes) {
+  on = yes;
+  try {
+    localStorage.setItem(KEY, on ? '1' : '0');
+  } catch {
+    // Sem armazenamento, a escolha dura até fechar a página.
+  }
+  await wake();
+  voice.hit();
+}
+
 /** Botão de ligar e desligar o som. */
 export function soundButton() {
   const button = h('button', { type: 'button', class: 'sound', hidden: true });
@@ -68,16 +82,9 @@ export function soundButton() {
     button.title = text;
     button.classList.toggle('off', !on);
   };
-  button.addEventListener('click', async () => {
-    on = !on;
-    try {
-      localStorage.setItem(KEY, on ? '1' : '0');
-    } catch {
-      // Sem armazenamento, a escolha dura até fechar a página.
-    }
+  button.addEventListener('click', () => {
+    setSound(!on);
     name();
-    await wake();
-    voice.hit();
   });
   name();
   return button;

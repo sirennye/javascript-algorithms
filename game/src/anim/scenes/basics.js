@@ -306,7 +306,7 @@ export default {
           film.dot(id, ((index + 0.5) / count) * 440 + 20, 24 + level * 46, level ? '' : '', { r: level === 4 ? 11 : 13, tone: index % 2 ? 'high' : 'low' });
           if (level) film.link(`${id}^`, `t${level - 1},${Math.floor(index / 2)}`, id, { arrow: false });
         });
-        film.shot(level ? `O ${level} entra (verde) ou fica de fora (laranja): ${count} casos.` : 'Começa sem decisões tomadas.', 1500);
+        film.shot(level ? `O ${level} entra (azul) ou fica de fora (rosa): ${count} casos.` : 'Começa sem decisões tomadas.', 1500);
       });
       film.shot('Cada elemento duplica os casos: 2⁴ = 16.', 2200);
       return 16;

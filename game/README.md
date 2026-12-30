@@ -1,4 +1,4 @@
-# Próximo passo
+# AlgoQuest
 
 Jogo para treinar o teste de Algoritmos e Estruturas de Dados: o jogador prevê o passo seguinte de cada algoritmo.
 

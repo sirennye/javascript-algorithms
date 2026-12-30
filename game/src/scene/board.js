@@ -1,27 +1,29 @@
 import {
-  AdditiveBlending, BackSide, BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DirectionalLight,
-  Fog, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
+  AdditiveBlending, BackSide, BoxGeometry, CanvasTexture,
+  CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight,
+  Fog, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshPhysicalMaterial,
+  MeshStandardMaterial,
   NeutralToneMapping, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Quaternion, RingGeometry, Scene,
-  SphereGeometry, SRGBColorSpace, Vector3, WebGLRenderer,
+  SphereGeometry, SRGBColorSpace, TorusGeometry, Vector3, WebGLRenderer,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { h } from '../ui/dom';
 import {
   COLORS, Kit, beamTexture, boardFloor, capacitor, coil, glowTexture, processor, ramStick, resistor,
+  skyTexture,
 } from './kit';
 import { Snapshot } from './snapshot';
 
 const TINTS = {
-  base: '#d3efe3', low: '#6fdcae', high: '#ff9d7a', pivot: '#ffd35c', bad: '#f0476b', wait: '#8fc4ae', off: '#4f7a6a',
+  base: '#ffffff', low: '#55dff0', high: '#ff8fc8', pivot: '#d2f24a', bad: '#ff5a4e', wait: '#9db6f2', off: '#5f78c0',
 };
 const WHITE = new Color('#ffffff');
 const LEDS = {
-  novo: '#7d8c86', visto: '#dff7ec', praticado: '#6fdcae', dominado: '#ffd35c',
+  novo: '#7d87a6', visto: '#e6edff', praticado: '#55dff0', dominado: '#d2f24a',
 };
-const GOLD = { color: COLORS.gold, metalness: 0.9, roughness: 0.3 };
+const GOLD = { color: COLORS.gold, metalness: 0.9, roughness: 0.12 };
 /** Cor do fundo atrás da placa, igual à do CSS (--noite). */
-const NIGHT = '#03130e';
+const NIGHT = '#070b26';
 /** Teto de pontos por imagem, para ecrãs grandes de alta densidade. */
 const MOST_PIXELS = 3.2e6;
 /** Camada das luzes que correm: desenha-se à parte da cena parada. */
@@ -67,6 +69,10 @@ export function textTexture(text, {
 }
 
 export const solid = (color, options) => new MeshStandardMaterial({ color, roughness: 0.45, ...options });
+/** Plástico moldado e envernizado, como as caixas dos computadores de 1999. */
+export const gel = (color, options) => new MeshPhysicalMaterial({
+  color, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06, ...options,
+});
 export function rounded(width, height, depth, material, radius = 0.06) {
   const mesh = new Mesh(new RoundedBoxGeometry(width, height, depth, 3, radius), material);
   mesh.castShadow = true;
@@ -81,6 +87,19 @@ export const onFloor = (mesh) => {
   mesh.rotation.x = -Math.PI / 2;
   return mesh;
 };
+
+/** O que o cromado reflete: céu, horizonte e duas janelas de luz. */
+function reflections() {
+  const room = new Scene();
+  room.add(new Mesh(new SphereGeometry(40, 48, 32), new MeshBasicMaterial({ map: skyTexture(), side: BackSide })));
+  [[-14, 16, 10], [16, 12, -8]].forEach(([x, y, z]) => {
+    const lamp = new Mesh(new PlaneGeometry(12, 5), new MeshBasicMaterial({ color: new Color(4, 4, 4) }));
+    lamp.position.set(x, y, z);
+    lamp.lookAt(0, 0, 0);
+    room.add(lamp);
+  });
+  return room;
+}
 
 /**
  * A memória do computador em 3D. Cada objeto em que se toca tem por cima um botão
@@ -137,11 +156,11 @@ class Board {
     renderer.domElement.setAttribute('aria-hidden', 'true');
     renderer.domElement.addEventListener('webglcontextrestored', () => this.draw());
     this.element.prepend(renderer.domElement);
-    scene.environment = new PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environmentIntensity = 0.42;
+    scene.environment = new PMREMGenerator(renderer).fromScene(reflections(), 0.01).texture;
+    scene.environmentIntensity = 0.8;
     scene.fog = new Fog(NIGHT, 30, 60);
     // Luz principal quente, da esquerda, e um contraluz frio que recorta os blocos do fundo.
-    const sun = new DirectionalLight('#fff0d6', 2.1);
+    const sun = new DirectionalLight('#ffffff', 2.1);
     sun.position.set(-7, 13, 8);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
@@ -149,10 +168,11 @@ class Board {
     sun.shadow.normalBias = 0.03;
     sun.shadow.radius = 5;
     this.sun = sun;
-    const rim = new DirectionalLight('#7dffd0', 1);
+    const rim = new DirectionalLight('#8fe4ff', 1);
     rim.position.set(8, 6, -12);
     this.rim = rim;
-    scene.add(sun, rim, boardFloor());
+    this.floor = boardFloor();
+    scene.add(sun, rim, this.floor);
     this.glow = glowTexture();
     this.beam = beamTexture();
     // As sombras só se refazem quando alguma peça se mexe, não a cada passagem das luzes.
@@ -220,6 +240,7 @@ class Board {
     /** Voz do nível, com note(id) para cada bloco que pousa. Sem ela, a cena é muda. */
     this.sound = null;
     this.slot = null;
+    if (this.floor) this.floor.position.y = 0;
     this.tight = false;
     this.tweens = [];
     this.speed = 1;
@@ -453,7 +474,7 @@ class Board {
     const runs = Array.from({ length: count }, (_, index) => ({
       ...long[Math.floor((index * long.length) / count)], speed: 2.6 + ((index * 7) % 5) * 0.5, start: index * 7.3,
     }));
-    runs.forEach((_, index) => mesh.setColorAt(index, new Color(index % 4 ? '#5dffc0' : '#ffd35c')));
+    runs.forEach((_, index) => mesh.setColorAt(index, new Color(index % 4 ? '#6fe8ff' : '#d2f24a')));
     this.pulses = { mesh, runs };
   }
 
@@ -601,36 +622,88 @@ class Board {
       }
       [0, 1, 2, 3].forEach((item) => {
         const z = back + (open ? 1.6 : 2.4) + item * 0.8;
-        resistor(kit, x + out * 0.8, z, item % 2 ? COLORS.dark : '#7a4b2a');
+        resistor(kit, x + out * 0.8, z, item % 2 ? COLORS.dark : '#ff7a3c');
         this.trace([[x + out * 1.3, z], [x + out * 12, z]]);
       });
     });
   }
 
-  /** Fila de peças altas à volta do mapa, para a câmara passar entre elas. */
-  skyline({ x: [left, right], z: [back, front] }) {
-    if (this.narrow) return;
-    const { kit } = this;
-    [0, 1, 2, 3].forEach((item) => {
-      const z = front + 1.6 - item * 2.6;
-      capacitor(kit, left - 1.9 - (item % 2) * 1.2, z, 0.5, 1.5 + (item % 3) * 0.35);
-      capacitor(kit, right + 2.1 + (item % 2) * 1.2, z - 1, 0.5, 1.4 + (item % 3) * 0.3);
+  /**
+   * Mapa da página inicial: um disco de circuito com aro cromado, encaixado na placa de memória.
+   */
+  station({ x: [left, right], z: [back, front] }) {
+    if (!this.renderer) return;
+    const { kit, narrow } = this;
+    const [x, z] = [(left + right) / 2, (back + front) / 2];
+    const radius = Math.hypot(right - left, front - back) / 2 + 0.5;
+    this.floor.position.y = -0.04;
+    if (!this.disc) {
+      this.disc = ['map', 'roughnessMap'].map((name) => {
+        const copy = this.floor.material[name].clone();
+        copy.repeat.setScalar(radius / 7.5);
+        return copy;
+      });
+    }
+    const [map, roughnessMap] = this.disc;
+    const top = onFloor(new Mesh(new CircleGeometry(radius, 96), new MeshStandardMaterial({
+      color: '#dfe6ff', map, roughnessMap, metalness: 0.15,
+    })));
+    top.position.set(x, 0, z);
+    top.receiveShadow = true;
+    this.world.add(top);
+    const ring = (size, tube, height) => kit.add('metal', new TorusGeometry(size, tube, 16, 180), '#ffffff', [
+      x, height, z,
+    ], [Math.PI / 2, 0, 0]);
+    ring(radius + 0.1, 0.24, -0.06);
+    ring(radius - 0.75, 0.035, 0.03);
+    if (!narrow) {
+      // Aro fino à volta do disco.
+      ring(radius + 0.9, 0.05, 0.03);
+    }
+    // Luzes a dar a volta ao aro.
+    const steps = 60;
+    const lane = radius - 0.42;
+    const at = (step) => {
+      const turn = (step / steps) * Math.PI * 2;
+      return [x + Math.cos(turn) * lane, z + Math.sin(turn) * lane];
+    };
+    const legs = Array.from({ length: steps }, (_, step) => {
+      const [[fromX, fromZ], [toX, toZ]] = [at(step), at(step + 1)];
+      const length = Math.hypot(toX - fromX, toZ - fromZ);
+      return {
+        x: fromX,
+        z: fromZ,
+        dx: (toX - fromX) / length,
+        dz: (toZ - fromZ) / length,
+        length,
+        angle: -Math.atan2(toZ - fromZ, toX - fromX),
+      };
     });
-    [0, 1].forEach((item) => {
-      ramStick(kit, left - 6.4, front + 0.6 - item * 1.3, 5);
-      ramStick(kit, (left + right) / 2 - 1.5, back - 3.4 - item * 1.3, 6.5);
+    const length = legs.reduce((sum, leg) => sum + leg.length, 0);
+    for (let run = 0; run < 5; run += 1) this.routes.push({ legs, length });
+    const around = radius + 1.2;
+    this.scenery({ x: [x - around, x + around], z: [z - around, z + around] }, { open: true });
+    if (narrow) return;
+    ramStick(kit, x, back - 1.3, 5);
+    [-1, 1].forEach((side) => {
+      [0, 1, 2].forEach((item) => {
+        capacitor(kit, x + side * (radius - 1.45), z - 1.3 + item * 1.15, 0.4, 1.25 - item * 0.2);
+      });
+      coil(kit, x + side * 4.3, front - 0.9);
+      resistor(kit, x + side * 3.1, front - 0.3);
+      resistor(kit, x + side * 3.1, front - 1.2, '#ff7a3c');
     });
-    coil(kit, left - 4.6, back + 1);
-    coil(kit, left - 6.3, back + 1);
   }
 
   chip({
     x, z, width, depth, name, size = 60, leds = [], tag, link, landing,
   }) {
     const group = new Group();
-    const body = rounded(width, 0.5, depth, solid('#1d2422', { roughness: 0.65 }));
+    const body = rounded(width, 0.5, depth, solid('#f4f7ff', { metalness: 1, roughness: 0.1 }), 0.16);
     body.position.y = 0.33;
-    group.add(body);
+    const plate = rounded(width - 0.22, 0.1, depth - 0.18, gel('#101a4e'), 0.05);
+    plate.position.y = 0.543;
+    group.add(body, plate);
     const parts = new Kit();
     const pins = Math.floor((width - 0.3) / 0.36);
     for (let pin = 0; pin < pins; pin += 1) {
@@ -642,8 +715,8 @@ class Board {
     }
     const label = onFloor(sticker(
       textTexture(name, { size, width: 512, height: Math.round((512 * depth) / width) }),
-      width * 0.94,
-      depth * 0.94,
+      width * 0.88,
+      depth * 0.88,
     ));
     label.position.set(0, 0.6, leds.length ? -0.14 : 0);
     group.add(label);
@@ -659,13 +732,13 @@ class Board {
     });
     if (tag) {
       const text = onFloor(sticker(textTexture(tag, {
-        color: '#a3c4b6', size: 84, width: 512, height: 128,
+        color: '#b6c4ee', size: 84, width: 512, height: 128,
       }), 1.4, 0.35));
       text.position.set(0.22, 0.6, depth / 2 - 0.24);
       group.add(text);
     }
     // Entalhe que marca o pino 1, como nos chips verdadeiros.
-    parts.tube('matte', '#0b100f', 0.09, 0.02, [-width / 2 + 0.22, 0.585, -depth / 2 + 0.22], 18);
+    parts.tube('matte', '#070b26', 0.09, 0.02, [-width / 2 + 0.22, 0.585, -depth / 2 + 0.22], 18);
     group.add(...parts.build());
     group.position.set(x, 0, z);
     this.world.add(group);
@@ -684,11 +757,11 @@ class Board {
   /** Bloco com um valor; a altura é o valor. */
   block(id, value, { x, y = 0, z = 0 }, { rise = 0.22, height = 0.6 + value * rise, ghost = false } = {}) {
     const tint = ghost ? 'pivot' : 'base';
-    const material = solid(TINTS[tint], { roughness: 0.28, transparent: ghost, opacity: ghost ? 0.7 : 1 });
+    const material = gel(TINTS[tint], { transparent: ghost, opacity: ghost ? 0.7 : 1 });
     const body = rounded(1, height, 1, material, 0.12);
     body.castShadow = !ghost;
     body.position.y = height / 2 + 0.1;
-    const number = sticker(textTexture(value, { color: '#08372a', size: ghost ? 230 : 170 }), 0.84, 0.84);
+    const number = sticker(textTexture(value, { color: '#0a1036', size: ghost ? 230 : 170 }), 0.84, 0.84);
     number.position.set(0, height - (height > 1 ? 0.34 : 0.4), 0.51);
     const reach = Math.min(0.72, this.pitch / 2);
     this.piece(id, {
@@ -731,7 +804,7 @@ class Board {
     });
     const hover = (on) => {
       if (on && button.disabled) return;
-      material.emissive.set(on ? '#2c6b4e' : '#000000');
+      material.emissive.set(on ? '#24509c' : '#000000');
       this.draw();
     };
     ['pointerenter', 'focus'].forEach((type) => button.addEventListener(type, () => hover(true)));
@@ -806,7 +879,7 @@ class Board {
   sign(id, text) {
     const { skin, button, mark } = this.blocks.get(id);
     if (mark) return;
-    const plate = sticker(textTexture(text, { color: '#04261b', size: 230 }), 0.62, 0.62);
+    const plate = sticker(textTexture(text, { color: '#0a1036', size: 230 }), 0.62, 0.62);
     plate.renderOrder = 1;
     plate.position.set(0, 0.42, 0.52);
     skin.add(plate);
@@ -838,7 +911,7 @@ class Board {
     if (block.note) block.note.removeFromParent();
     block.note = null;
     if (text) {
-      block.note = sticker(textTexture(text, { color, size: 130, disc: '#04261b' }), 0.56, 0.56);
+      block.note = sticker(textTexture(text, { color, size: 130, disc: '#0a1036' }), 0.56, 0.56);
       block.note.position.set(0.5, block.height + 0.06, 0.56);
       block.skin.add(block.note);
     }
@@ -874,7 +947,7 @@ class Board {
   lit(child, on) {
     const rod = this.rods.get(child);
     if (!rod) return;
-    rod.mesh.material.emissive.set(on ? '#ffb000' : '#000000');
+    rod.mesh.material.emissive.set(on ? '#7da000' : '#000000');
     this.draw();
   }
 
@@ -896,7 +969,7 @@ class Board {
   /** Luz que percorre a árvore. */
   spark({ x, y, z = 0.9 }, ms = 320) {
     if (!this.light) {
-      this.light = new Mesh(new SphereGeometry(0.2, 24, 16), new MeshBasicMaterial({ color: '#ffd35c' }));
+      this.light = new Mesh(new SphereGeometry(0.2, 24, 16), new MeshBasicMaterial({ color: '#d2f24a' }));
       this.light.position.set(x, y, z);
       this.world.add(this.light);
       this.draw();
@@ -1033,7 +1106,7 @@ class Board {
   ripple(x, z, size = 1, y = 0) {
     if (calm.matches || !this.renderer) return;
     const material = new MeshBasicMaterial({
-      color: '#7dffd0', transparent: true, depthWrite: false, blending: AdditiveBlending,
+      color: '#8fe4ff', transparent: true, depthWrite: false, blending: AdditiveBlending,
     });
     const ring = onFloor(new Mesh(new RingGeometry(0.86, 1, 48), material));
     ring.position.set(x, y + 0.14, z);

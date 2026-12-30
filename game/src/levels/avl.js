@@ -45,7 +45,7 @@ const setup = (ctx, keys) => treeStage(ctx, { size: keys.length, levels: keys.le
 function factors(ctx, root, on = true) {
   WALKS.in(root).forEach((key) => {
     const value = factor(find(root, key));
-    ctx.board.note(key, on ? signed(value) : '', Math.abs(value) > 1 ? '#ffb497' : '#ffffff');
+    ctx.board.note(key, on ? signed(value) : '', Math.abs(value) > 1 ? '#ffb0d8' : '#ffffff');
   });
 }
 
@@ -119,7 +119,7 @@ async function findUnbalanced(ctx, { placed, key, at }, help) {
       ctx.miss('Há um nó com fator +2 ou −2. Sobe a partir da chave nova e conta as alturas dos dois lados.', 'fator');
     } else {
       const value = factor(find(placed, picked));
-      board.note(picked, signed(value), '#ffd35c');
+      board.note(picked, signed(value), '#d2f24a');
       if (Math.abs(value) > 1) ctx.miss(`O ${picked} também está com ${signed(value)}, mas roda-se primeiro o mais baixo.`, 'fator');
       else ctx.miss(`O ${picked} tem fator ${signed(value)}: está equilibrado.`, 'fator');
       await board.shake(picked);

@@ -152,6 +152,8 @@ class Board {
     const rim = new DirectionalLight('#7dffd0', 1);
     rim.position.set(8, 6, -12);
     this.rim = rim;
+    // A personagem desenha-se na camada das luzes e também precisa de ser iluminada.
+    [sun, rim].forEach((light) => light.layers.enable(LIGHTS));
     scene.add(sun, rim, boardFloor());
     this.glow = glowTexture();
     this.beam = beamTexture();
@@ -217,6 +219,8 @@ class Board {
 
   clear() {
     if (this.leave) this.leave();
+    if (this.actor) this.actor.robot.dispose();
+    this.actor = null;
     /** Voz do nível, com note(id) para cada bloco que pousa. Sem ela, a cena é muda. */
     this.sound = null;
     this.slot = null;
@@ -387,6 +391,7 @@ class Board {
     if (!this.kit.empty) this.settle();
     if (full) this.placeRods();
     this.runPulses(gap);
+    if (this.actor) this.actor.update((gap / 1000) * this.speed, this.still || calm.matches);
     if (this.renderer) this.render(full);
     if (full) this.placeSpots();
     over.forEach((done) => done());
@@ -489,6 +494,17 @@ class Board {
       });
       this.draw();
     });
+  }
+
+  /**
+   * Personagem viva: mexe-se em todas as imagens. Fica na camada das luzes, por cima da
+   * fotografia da cena parada, para a placa não ter de se redesenhar por causa dela.
+   */
+  act(actor) {
+    this.actor = actor;
+    actor.group.traverse((item) => item.layers.set(LIGHTS));
+    this.world.add(actor.group);
+    this.draw();
   }
 
   /** Pausa de leitura. Não resolve se a cena for limpa entretanto. */
@@ -1048,14 +1064,14 @@ class Board {
     });
   }
 
-  /** Troca dois blocos: o primeiro passa por cima, o segundo pela frente. */
-  swap(first, second, ms = 720) {
+  /** Troca dois blocos: o primeiro passa por cima, com esta folga, o segundo pela frente. */
+  swap(first, second, { ms = 720, gap = 0.5 } = {}) {
     if (first === second) return this.move(first, {}, { ms: ms * 0.6, lift: 0.8 });
     const place = (id) => this.blocks.get(id).group.position.clone().setY(0);
     const [a, b] = [place(first), place(second)];
     const tall = this.blocks.get(second).height;
     return Promise.all([
-      this.move(first, b, { ms, lift: tall + 0.5 }),
+      this.move(first, b, { ms, lift: tall + gap }),
       this.move(second, a, { ms, out: 1.3 }),
     ]);
   }

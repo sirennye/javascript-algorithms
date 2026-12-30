@@ -28,4 +28,4 @@ npm run game:lint
 - `src/engine/tree.js` tem as árvores (BST, AVL, percursos) e `src/levels/treeStage.js` põe-nas de pé na cena 3D. São a base de `bst.js`, `walks.js` e `avl.js`.
 - `src/data/explicar.js` tem as perguntas da fase Explicar.
 - `src/worlds.js` junta os níveis e os temas do exame em mundos. Os níveis em `STUDY_LEVELS` entram na revisão do dia.
-- `src/scene/robot.js` é a personagem (nome provisório: Bina), com expressões por estado (`feel`) e três cores (`wear`). A página para a ver sozinha está em `personagem/`: `npx vite game/personagem --config game/vite.config.mjs`. Ainda não aparece no jogo.
+- `src/scene/robot.js` é a personagem (nome provisório: Bina), com expressões por estado (`feel`) e três cores (`wear`). A página para a ver sozinha está em `personagem/`: `npx vite game/personagem --config game/vite.config.mjs`. `src/scene/hero.js` põe-na num nível: está sempre agarrada a um bloco, em cima dele ou a levá-lo (`carry`). Por agora só aparece no partition.

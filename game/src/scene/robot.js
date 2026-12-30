@@ -23,6 +23,12 @@ export const LOOKS = {
 
 /** Pose por estado. Ângulos dos braços: `out` abre para o lado, `front` leva para a frente. */
 export const MOODS = {
+  calma: {
+    face: 'aberta', right: [0.35, 0], left: [0.35, 0], tilt: 0.05,
+  },
+  levar: {
+    face: 'aberta', right: [0.12, -1.35], left: [0.12, -1.35], nod: 0.08,
+  },
   ola: {
     face: 'aberta', right: [1.95, -0.35], left: [0.4, 0], tilt: 0.1, wave: true,
   },
@@ -372,6 +378,10 @@ export class Robot {
     this.head.add(this.antenna);
     this.part(this.antenna, new CylinderGeometry(0.022, 0.03, 0.36, 12), 'metal', [0, 0.16, 0]);
     this.heart = this.part(this.antenna, heartGeometry(), 'light', [0, 0.46, 0]);
+  }
+
+  dispose() {
+    this.screen.dispose();
   }
 
   wear(look) {

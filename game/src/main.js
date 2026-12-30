@@ -156,7 +156,7 @@ function worldView(world) {
       h('ul', { class: 'items' }, [
         item(`#${lessonId(world.id)}`, 'Explicação', 'A matéria do tema em poucos passos, com animações, e no fim perguntas para responderes de memória.', status(lessonId(world.id)), LESSON_COVERS[world.id] || examId),
         ...world.levels.map((level) => item(`#nivel-${level.id}`, level.title, level.summary, status(level.id), level.id)),
-        item(`#${examId}`, 'Modo exame', 'Perguntas ao estilo das fichas PL. Vês as soluções no fim.', examStatus(examId), 'exame', best === undefined ? null : `Melhor nota: ${best.toLocaleString('pt-PT')} em 16 valores`),
+        item(`#${examId}`, 'Modo exame', 'Perguntas ao estilo das fichas PL. Confirmas cada resposta e vês logo a correção.', examStatus(examId), 'exame', best === undefined ? null : `Melhor nota: ${best.toLocaleString('pt-PT')} em 16 valores`),
       ]),
     ]),
   ];

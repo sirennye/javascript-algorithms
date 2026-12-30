@@ -62,6 +62,8 @@ progress::-webkit-progress-value { background: linear-gradient(#f3ffb4, #d2f24a 
 .option { background: linear-gradient(#23337c, #17225c); }
 .option:hover:not(:has(:disabled)) { background: linear-gradient(#2e429a, #1f2d74); }
 .option:has(:checked) { background: linear-gradient(#46581c, #2c3a1a); }
+.option.is-right { background: linear-gradient(#12607f, #0c4660); }
+.option.is-wrong { background: linear-gradient(#6b1e59, #4d1440); }
 .pool button { background: linear-gradient(#23337c, #17225c); }
 .items li { border-top: 1px solid var(--pista); }
 .items a { border-radius: 12px; }

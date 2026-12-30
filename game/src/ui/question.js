@@ -85,7 +85,7 @@ const CALIBRATION = {
  * Com `explain`, pede primeiro a resposta por palavras próprias.
  * Guarda a resposta. Resolve com { right, sure } quando se avança.
  */
-export async function askQuestion(parent, original, nextText, { explain = false, onAnswer = () => {} } = {}) {
+export async function askQuestion(parent, original, nextText, { explain = false } = {}) {
   const words = explain ? await ownWords(parent, original) : '';
   const [question] = pickQuestions([original], undefined, 1);
   let answer = '';
@@ -113,7 +113,6 @@ export async function askQuestion(parent, original, nextText, { explain = false,
       right = isCorrect(question, answer);
       sure = !(event.submitter && event.submitter.value === 'nao');
       saveAnswer(question, answer, right, sure);
-      onAnswer({ right, sure });
       film.play('solve');
       showVerdict(
         verdict,

@@ -19,11 +19,11 @@ const TINTS = {
 };
 const WHITE = new Color('#ffffff');
 const LEDS = {
-  novo: '#7d87a6', visto: '#e6edff', praticado: '#55dff0', dominado: '#62dba6',
+  novo: '#7d87a6', visto: '#e6edff', praticado: '#55dff0', dominado: '#d2f24a',
 };
 const GOLD = { color: COLORS.gold, metalness: 0.9, roughness: 0.12 };
 /** Cor do fundo atrás da placa, igual à do CSS (--noite). */
-const NIGHT = '#080a14';
+const NIGHT = '#070b26';
 /** Teto de pontos por imagem, para ecrãs grandes de alta densidade. */
 const MOST_PIXELS = 3.2e6;
 /** Camada das luzes que correm: desenha-se à parte da cena parada. */

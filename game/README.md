@@ -1,4 +1,4 @@
-# AlgoQuest
+# Próximo passo
 
 Jogo para treinar o teste de Algoritmos e Estruturas de Dados: o jogador prevê o passo seguinte de cada algoritmo.
 
@@ -29,4 +29,3 @@ npm run game:lint
 - `src/engine/tree.js` tem as árvores (BST, AVL, percursos) e `src/levels/treeStage.js` põe-nas de pé na cena 3D. São a base de `bst.js`, `walks.js` e `avl.js`.
 - `src/data/explicar.js` tem as perguntas da fase Explicar.
 - `src/worlds.js` junta os níveis e os temas do exame em mundos. Os níveis em `STUDY_LEVELS` entram na revisão do dia.
-- `src/ui/homeView.js` é a página inicial em bento grid, com estilos em `src/hub.css`. `src/ui/field.js` desenha o grafo do fundo, onde corre uma pesquisa em largura. `src/engine/habit.js` tem a sequência de dias, o desafio do dia (`#desafio`) e as conquistas, com testes.

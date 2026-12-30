@@ -1,0 +1,12 @@
+{
+  "env": { "browser": true },
+  "parserOptions": { "ecmaVersion": 2022, "sourceType": "module" },
+  "rules": {
+    "no-await-in-loop": "off",
+    "import/extensions": "off",
+    "import/no-extraneous-dependencies": ["error", { "devDependencies": true }],
+    "max-len": ["error", { "code": 120, "ignoreStrings": true, "ignoreTemplateLiterals": true }],
+    "no-param-reassign": ["error", { "props": false }],
+    "import/prefer-default-export": "off"
+  }
+}

@@ -1,0 +1,144 @@
+/*
+ * Estilo Y2K (1999): metal cromado, gel e plástico moldado sobre azul da meia-noite.
+ * As cores estão em :root de style.css, com os nomes antigos: --ouro é agora lima, --menta é aqua e --coral é rosa.
+ * O cromado precisa do corte seco a meio (o horizonte refletido), senão parece um cinzento qualquer.
+ */
+:root {
+  --titulo: 'Michroma', 'Lexend', sans-serif;
+  --cromado: linear-gradient(#fff, #dfe7f7 30%, #c3cfe8 49%, #9fafd2 50%, #b9c6e2 72%, #eef3ff);
+  --aro: linear-gradient(#fff, #b9c6e6 28%, #7f92c6 49%, #3c4c8c 50%, #5c70b4 74%, #c6d2f2);
+  --brilho: linear-gradient(#ffffffd9, #ffffff40);
+  --relevo: inset 0 1px 0 #ffffffb0, inset 0 -5px 8px #ffffff59, 0 3px 8px #02041599;
+}
+body { background: repeating-linear-gradient(#0a0f30 0 2px, var(--noite) 2px 4px); }
+
+/* Títulos de página */
+.intro h1, .world-page h1, .lesson h1, .result h1 { font-family: var(--titulo); font-weight: 400; letter-spacing: -.03em; line-height: 1.18; }
+.intro h1 { font-size: clamp(33px, 4.3vw, 66px); }
+.world-page h1, .lesson h1, .result h1 { font-size: clamp(25px, 3.6vw, 44px); }
+@supports (background-clip: text) {
+  .intro h1 { width: fit-content; color: transparent; background: linear-gradient(#fff 12%, #c9d8ff 40%, #f4f8ff 52%, #6f8ae0 54%, #a9bcf5 72%, #fff 92%) 0 0 / 100% 1.18em; background-clip: text; }
+}
+@media (forced-colors: active) { .intro h1 { color: CanvasText; background: none; } }
+
+/* Botões: gel na ação principal, cromado nas outras */
+.main, .plain, .film-button { position: relative; isolation: isolate; border-radius: 99px; box-shadow: var(--relevo); }
+.main { padding-inline: 26px; border: 1px solid #6f8a12; background: linear-gradient(#b4da1f, #d2f24a 60%, #eeffa0); }
+.main::before { content: ''; position: absolute; z-index: -1; inset: 2px 10px auto; height: 44%; border-radius: 99px; background: var(--brilho); }
+.main:hover { background: linear-gradient(#c3e834, #defa62 60%, #f6ffc4); }
+.plain, .film-button { border: 1px solid #4b5c98; background: var(--cromado); color: var(--tinta); font-weight: 600; }
+.plain:hover, .film-button:hover { border-color: #fff; background: linear-gradient(#fff, #f3f7ff 49%, #c9d6f3 50%, #dfe8fb 72%, #fff); }
+.plain[aria-pressed=true] { border-color: #0f6f92; background: linear-gradient(#22a9cf, #55dff0 60%, #b9f8ff); }
+.main:active, .plain:active, .film-button:active { box-shadow: inset 0 3px 7px #0a103680; }
+.still { border-radius: 50%; border: 1px solid #4b5c98; background: var(--cromado); box-shadow: var(--relevo); }
+.still:hover { background: #fff; }
+.still::before { border-color: var(--tinta); }
+.still.off::before { border-left-color: var(--tinta); }
+
+/* Luzes de estado: contas de vidro */
+.badge::before { background-image: radial-gradient(circle at 35% 25%, #fff 0 12%, transparent 42%); box-shadow: 0 0 0 2px #0a1036, 0 0 0 3px #aebde6; }
+
+/* Barra de alumínio escovado */
+.top { color: var(--tinta); background: repeating-linear-gradient(90deg, #ffffff2e 0 1px, transparent 1px 3px, #0a10360d 3px 4px), linear-gradient(#f7f9ff, #ccd6ec 48%, #b4c1df 50%, #d5def1); border-bottom: 1px solid #fff; box-shadow: 0 2px 10px #02041599; }
+.top :focus-visible { outline-color: #1c2a9b; }
+.sound:hover { background: #ffffff8c; }
+progress { height: 14px; border-radius: 7px; background: #0a1036; box-shadow: inset 0 2px 4px #000, 0 1px 0 #fff; }
+progress::-webkit-progress-value { background: linear-gradient(#f3ffb4, #d2f24a 45%, #a9cc22 50%, #d2f24a); }
+
+/* Seletor de fases: uma calha moldada, com a fase atual em gel */
+.phases ol { width: fit-content; max-width: 100%; padding: 4px; border-radius: 28px; background: #050820; box-shadow: inset 0 2px 6px #000, 0 1px 0 #7f92c6; }
+.phases button { padding: 4px 18px; border: 0; border-radius: 99px; color: var(--suave); transition: color .15s; }
+.phases button:not([aria-current]):hover { color: #fff; background: var(--placa); }
+.phases [aria-current] { color: var(--tinta); background: linear-gradient(#ffffffd0, #ffffff30 46%, transparent 47%) 50% 2px / calc(100% - 18px) 100% no-repeat, linear-gradient(#22a9cf, #55dff0 60%, #b9f8ff); box-shadow: var(--relevo); }
+
+/* Painéis: aro cromado à volta de um fundo liso, onde se lê */
+.stage .view, .code, .end, .question, .exam form, .table, .mistake .yours { border: 3px solid transparent; border-radius: 12px; background: linear-gradient(var(--fundo), var(--fundo)) padding-box, var(--aro) border-box; box-shadow: 0 6px 18px #02041580; }
+.stage .view { background: linear-gradient(var(--noite), var(--noite)) padding-box, var(--aro) border-box; }
+.builder .code { box-shadow: none; }
+.film, .feedback, .verdict, .option, .written input, .written textarea, .pool button { border-radius: 9px; }
+.film { box-shadow: inset 0 0 0 1px var(--pista); }
+.written input, .written textarea { box-shadow: inset 0 3px 7px #000a; }
+.code .cursor, .frames li:last-child { background: linear-gradient(#e9ff94, #d2f24a 48%, #bfe02f 50%, #d2f24a); }
+.option { background: linear-gradient(#23337c, #17225c); }
+.option:hover:not(:has(:disabled)) { background: linear-gradient(#2e429a, #1f2d74); }
+.option:has(:checked) { background: linear-gradient(#46581c, #2c3a1a); }
+.option.is-right { background: linear-gradient(#12607f, #0c4660); }
+.option.is-wrong { background: linear-gradient(#6b1e59, #4d1440); }
+.pool button { background: linear-gradient(#23337c, #17225c); }
+.items li { border-top: 1px solid var(--pista); }
+.items a { border-radius: 12px; }
+.items a:hover { background: linear-gradient(#1c2a6b, #131d50); }
+.score button { border-radius: 9px; background-image: linear-gradient(#ffffffa6, #ffffff1f 48%, transparent 49%); }
+.lane > span { border-radius: 99px; }
+
+@media (max-width: 560px) {
+  .stage .view { border-width: 3px 0; border-radius: 0; }
+  .phases button { padding: 4px 13px; }
+}
+
+/* Página inicial: um disco de circuitos encaixado na memória */
+.home { background: var(--noite); }
+.stage3d .scene::after { background: linear-gradient(90deg, #070b26f2, #070b26d1 27%, transparent 44%), linear-gradient(transparent 84%, #070b26b0); }
+.intro { gap: 20px; justify-items: start; }
+.intro .story { max-width: 24ch; font-size: clamp(18px, 1.5vw, 21px); line-height: 1.45; }
+
+.intro .logo { position: relative; isolation: isolate; width: fit-content; margin: 26px 0 34px 14px; padding: 0 .7em .24em .2em; font-size: clamp(38px, 4.7vw, 74px); line-height: 1.16; text-transform: uppercase; background: none; color: #fff; }
+.logo .word { display: block; padding-top: .16em; margin-top: -.16em; }
+@supports (background-clip: text) {
+  .logo .word { color: transparent; background: linear-gradient(#fff 14%, #c9d8ff 40%, #f4f8ff 53%, #5f7de0 55%, #a9bcf5 74%, #fff 92%); background-clip: text; }
+}
+.orbit { position: absolute; inset: 0; pointer-events: none; }
+.orbit.far { z-index: -1; opacity: .75; }
+.orbit.near { filter: drop-shadow(0 3px 5px #020415); }
+.orbit svg { width: 100%; height: 100%; overflow: visible; display: block; }
+@media (forced-colors: active) { .logo .word { color: CanvasText; background: none; } }
+
+/* Botão grande: para onde se vai, em duas linhas */
+.go { display: grid; align-content: center; gap: 1px; min-height: 78px; min-width: min(320px, 100%); max-width: 100%; padding: 12px 32px 14px; }
+.go b { font-size: 23px; line-height: 1.2; }
+.go span { font-size: 15px; font-weight: 400; line-height: 1.3; }
+.go::before { inset-inline: 18px; }
+.spot.aim { box-shadow: 0 0 0 3px var(--ouro), 0 0 38px #d2f24a80; }
+.due { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; margin-top: -10px; padding: 0 8px; font-size: 16px; text-underline-offset: 4px; }
+.due::before { content: ''; width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 35% 25%, #fff 0 12%, transparent 42%), var(--coral); }
+.due:hover { text-decoration-thickness: 2px; }
+
+/* Três atalhos discretos */
+.tools { list-style: none; display: flex; gap: 6px; margin: 6px 0 0 -12px; padding: 0; }
+.tools a { display: grid; justify-items: center; gap: 6px; min-width: 76px; padding: 10px 12px; border-radius: 12px; font-size: 15px; text-decoration: none; transition: background-color .15s; }
+.tools a:hover { background: #3a55b559; }
+.tools svg { display: block; width: 28px; height: 28px; fill: none; stroke: var(--suave); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; transition: stroke .15s; }
+.tools a:hover svg { stroke: #fff; }
+.tools i { position: relative; }
+.tools em { position: absolute; left: 20px; top: -6px; min-width: 20px; padding: 0 5px; border-radius: 10px; background: var(--coral); color: var(--tinta); font: 700 13px/20px var(--corpo); text-align: center; }
+
+/* Energia: um tubo cromado que se enche com o que já se praticou */
+.energy { width: min(320px, 100%); }
+.energy p { display: flex; justify-content: space-between; font-size: 16px; max-width: none; }
+.tube { display: flex; height: 20px; margin-top: 8px; border: 3px solid transparent; border-radius: 99px; overflow: hidden; background: linear-gradient(#050820, #0d1540) padding-box, var(--aro) border-box; }
+.tube i { background: linear-gradient(#f3ffb4, #d2f24a 45%, #a9cc22 50%, #d2f24a); }
+.tube .praticado { background: linear-gradient(#d6faff, #55dff0 45%, #22a9cf 50%, #55dff0); }
+
+/* A legenda fica junto do mapa, que é onde estão as luzes */
+.legend { position: absolute; z-index: 2; right: 28px; bottom: 20px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .opening .orbit { animation: orbitar 1.5s .5s cubic-bezier(.16, 1, .3, 1) backwards; }
+}
+@keyframes orbitar { from { clip-path: inset(-60% 130% -60% -30%); } to { clip-path: inset(-60% -30% -60% -30%); } }
+
+@media (max-width: 900px) {
+  /* O texto traz o seu próprio fundo: o mapa começa logo a seguir, qualquer que seja a altura. */
+  .stage3d .scene::after { background: linear-gradient(transparent 92%, #070b26cc); }
+  .intro { gap: 14px; padding-bottom: clamp(28px, 7vw, 64px); background: linear-gradient(#070b26 60%, #070b26d9 84%, transparent); }
+  .intro .logo { margin: 14px 0 16px .8em; padding: 0 .6em .16em .3em; font-size: clamp(26px, 7.6vw, 52px); }
+  .logo .word { display: inline-block; }
+  .intro .story { max-width: none; font-size: 17px; }
+  .go { min-height: 68px; }
+  .legend { position: relative; right: auto; bottom: auto; justify-content: center; padding: 4px 16px 24px; }
+}
+@media (max-width: 560px) {
+  .go, .energy { width: 100%; }
+  .tools { width: 100%; margin-inline: 0; }
+  .tools li { flex: 1; }
+}

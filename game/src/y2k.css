@@ -79,10 +79,10 @@ progress::-webkit-progress-value { background: linear-gradient(#f3ffb4, #d2f24a 
 /* Página inicial: um disco de circuitos encaixado na memória */
 .home { background: var(--noite); }
 .stage3d .scene::after { background: linear-gradient(90deg, #070b26f2, #070b26d1 27%, transparent 44%), linear-gradient(transparent 84%, #070b26b0); }
-.intro { gap: 22px; }
-.intro p { max-width: 31ch; }
+.intro { gap: 20px; justify-items: start; }
+.intro .story { max-width: 24ch; font-size: clamp(18px, 1.5vw, 21px); line-height: 1.45; }
 
-.intro .logo { position: relative; isolation: isolate; width: fit-content; margin: 26px 0 34px 14px; padding: 0 .55em .12em .2em; font-size: clamp(38px, 4.7vw, 74px); line-height: 1.16; text-transform: uppercase; background: none; color: #fff; }
+.intro .logo { position: relative; isolation: isolate; width: fit-content; margin: 26px 0 34px 14px; padding: 0 .7em .24em .2em; font-size: clamp(38px, 4.7vw, 74px); line-height: 1.16; text-transform: uppercase; background: none; color: #fff; }
 .logo .word { display: block; padding-top: .16em; margin-top: -.16em; }
 @supports (background-clip: text) {
   .logo .word { color: transparent; background: linear-gradient(#fff 14%, #c9d8ff 40%, #f4f8ff 53%, #5f7de0 55%, #a9bcf5 74%, #fff 92%); background-clip: text; }
@@ -93,15 +93,34 @@ progress::-webkit-progress-value { background: linear-gradient(#f3ffb4, #d2f24a 
 .orbit svg { width: 100%; height: 100%; overflow: visible; display: block; }
 @media (forced-colors: active) { .logo .word { color: CanvasText; background: none; } }
 
-/* Energia da nave: uma conta de vidro por cada nível ou exame */
-.power { display: grid; gap: 10px; }
-.power p { font-size: 17px; }
-.intro .power .note { margin: 0; }
-.beads { display: flex; flex-wrap: wrap; gap: 5px; max-width: 340px; }
-.beads i { width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 25%, #ffffffb0 0 10%, transparent 42%), #202c66; box-shadow: inset 0 -3px 4px #0006, 0 0 0 1px #5f78c0; }
-.beads .visto { background-color: var(--bloco); }
-.beads .praticado { background-color: var(--menta); }
-.beads .dominado { background-color: var(--ouro); }
+/* Botão grande: para onde se vai, em duas linhas */
+.go { display: grid; align-content: center; gap: 1px; min-height: 78px; min-width: min(320px, 100%); max-width: 100%; padding: 12px 32px 14px; }
+.go b { font-size: 23px; line-height: 1.2; }
+.go span { font-size: 15px; font-weight: 400; line-height: 1.3; }
+.go::before { inset-inline: 18px; }
+.spot.aim { box-shadow: 0 0 0 3px var(--ouro), 0 0 38px #d2f24a80; }
+.due { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; margin-top: -10px; padding: 0 8px; font-size: 16px; text-underline-offset: 4px; }
+.due::before { content: ''; width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 35% 25%, #fff 0 12%, transparent 42%), var(--coral); }
+.due:hover { text-decoration-thickness: 2px; }
+
+/* Três atalhos discretos */
+.tools { list-style: none; display: flex; gap: 6px; margin: 6px 0 0 -12px; padding: 0; }
+.tools a { display: grid; justify-items: center; gap: 6px; min-width: 76px; padding: 10px 12px; border-radius: 12px; font-size: 15px; text-decoration: none; transition: background-color .15s; }
+.tools a:hover { background: #3a55b559; }
+.tools svg { display: block; width: 28px; height: 28px; fill: none; stroke: var(--suave); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; transition: stroke .15s; }
+.tools a:hover svg { stroke: #fff; }
+.tools i { position: relative; }
+.tools em { position: absolute; left: 20px; top: -6px; min-width: 20px; padding: 0 5px; border-radius: 10px; background: var(--coral); color: var(--tinta); font: 700 13px/20px var(--corpo); text-align: center; }
+
+/* Energia: um tubo cromado que se enche com o que já se praticou */
+.energy { width: min(320px, 100%); }
+.energy p { display: flex; justify-content: space-between; font-size: 16px; max-width: none; }
+.tube { display: flex; height: 20px; margin-top: 8px; border: 3px solid transparent; border-radius: 99px; overflow: hidden; background: linear-gradient(#050820, #0d1540) padding-box, var(--aro) border-box; }
+.tube i { background: linear-gradient(#f3ffb4, #d2f24a 45%, #a9cc22 50%, #d2f24a); }
+.tube .praticado { background: linear-gradient(#d6faff, #55dff0 45%, #22a9cf 50%, #55dff0); }
+
+/* A legenda fica junto do mapa, que é onde estão as luzes */
+.legend { position: absolute; z-index: 2; right: 28px; bottom: 20px; }
 
 @media (prefers-reduced-motion: no-preference) {
   .opening .orbit { animation: orbitar 1.5s .5s cubic-bezier(.16, 1, .3, 1) backwards; }
@@ -109,10 +128,17 @@ progress::-webkit-progress-value { background: linear-gradient(#f3ffb4, #d2f24a 
 @keyframes orbitar { from { clip-path: inset(-60% 130% -60% -30%); } to { clip-path: inset(-60% -30% -60% -30%); } }
 
 @media (max-width: 900px) {
-  .stage3d .scene::after { background: linear-gradient(#070b26, #070b26e6 52%, transparent 62%, transparent 92%, #070b26cc); }
-  .intro .logo { margin: 22px 0 24px 10px; font-size: clamp(38px, 11.5vw, 64px); }
+  /* O texto traz o seu próprio fundo: o mapa começa logo a seguir, qualquer que seja a altura. */
+  .stage3d .scene::after { background: linear-gradient(transparent 92%, #070b26cc); }
+  .intro { gap: 14px; padding-bottom: clamp(28px, 7vw, 64px); background: linear-gradient(#070b26 60%, #070b26d9 84%, transparent); }
+  .intro .logo { margin: 14px 0 16px .8em; padding: 0 .6em .16em .3em; font-size: clamp(26px, 7.6vw, 52px); }
+  .logo .word { display: inline-block; }
+  .intro .story { max-width: none; font-size: 17px; }
+  .go { min-height: 68px; }
+  .legend { position: relative; right: auto; bottom: auto; justify-content: center; padding: 4px 16px 24px; }
 }
-@media (min-width: 561px) and (max-width: 900px) {
-  .stage3d .scene::after { background: linear-gradient(#070b26, #070b26e6 32%, transparent 42%, transparent 92%, #070b26cc); }
-  .intro { padding-bottom: 96px; }
+@media (max-width: 560px) {
+  .go, .energy { width: 100%; }
+  .tools { width: 100%; margin-inline: 0; }
+  .tools li { flex: 1; }
 }

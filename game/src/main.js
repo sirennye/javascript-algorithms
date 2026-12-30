@@ -5,7 +5,7 @@ import { getBoard } from './scene/board';
 import { lessonId } from './data/aulas';
 import { STATUS_NAMES } from './engine/study';
 import { badge, h } from './ui/dom';
-import { logo } from './ui/logo';
+import { homePanel } from './ui/homePanel';
 import { filmPlayer } from './anim/player';
 import { coverOf } from './anim/scenes/covers';
 import { examStatus, status, study } from './ui/progress';
@@ -33,15 +33,11 @@ function nextLevel() {
 }
 
 function homeView() {
-  const view = h('nav', { class: 'view stage3d', 'aria-label': 'Temas do teste' });
+  const view = h('nav', { class: 'view stage3d', 'aria-label': 'Temas' });
   const slot = h('div', { class: 'map' });
   const first = !entered;
   entered = true;
   const next = nextLevel();
-  const started = STUDY_LEVELS.some(({ id }) => status(id) !== 'novo');
-  const nextText = next && `${started ? 'Continuar' : 'Começar'}: ${next.title}`;
-  const due = todayQueue().length;
-  const mistakes = openMistakes().length;
   const links = WORLDS.map((world) => {
     const done = statuses(world);
     const count = done.filter((item) => item === 'dominado').length;
@@ -98,29 +94,29 @@ function homeView() {
   };
   getBoard().then((board) => { if (view.isConnected) build(board); });
 
+  /** Ao apontar para o botão grande, o chip do tema levanta-se e acende-se no mapa. */
+  const aim = (on) => {
+    const link = links[WORLDS.indexOf(findLevel(next.id).world)];
+    link.classList.toggle('aim', on);
+    link.dispatchEvent(new Event(on ? 'pointerenter' : 'pointerleave'));
+  };
   const lights = WORLDS.flatMap(statuses);
-  const lit = lights.filter((state) => ['praticado', 'dominado'].includes(state)).length;
+  const due = todayQueue().length;
+  const mistakes = openMistakes().length;
+  const played = due + mistakes > 0 || lights.some((state) => ['praticado', 'dominado'].includes(state));
 
   return [h('main', { class: first ? 'home opening' : 'home' }, [
-    h('div', { class: 'intro' }, [
-      logo(),
-      h('p', {}, 'Um ponteiro ficou nulo e os dados perderam-se na memória. Executa tu os algoritmos e volta a ligar cada estrutura.'),
-      h('div', { class: 'row' }, [
-        due ? h('a', { class: 'main', href: '#revisao' }, `Revisão do dia: ${due} para rever`) : null,
-        next ? h('a', { class: due ? 'plain' : 'main', href: `#nivel-${next.id}` }, nextText) : null,
-        h('a', { class: 'plain', href: '#treino' }, 'Treino misturado'),
-        h('a', { class: 'plain', href: '#exame-geral' }, 'Exame geral'),
-        mistakes ? h('a', { class: 'plain', href: '#erros' }, `Os teus erros: ${mistakes}`) : null,
-      ]),
-      h('div', { class: 'power' }, [
-        h('p', {}, h('b', {}, `${lit} de ${lights.length} luzes acesas`)),
-        h('div', { class: 'beads', 'aria-hidden': 'true' }, lights.map((state) => h('i', { class: state }))),
-        h('p', { class: 'note' }, 'Cada luz é um nível ou exame. Acende-se quando o praticas.'),
-      ]),
-      h('ul', { class: 'legend' }, Object.keys(STATUS_NAMES).map((key) => h('li', {}, badge(key)))),
-    ]),
+    homePanel({
+      next: next && { ...next, theme: findLevel(next.id).world.name, started: status(next.id) !== 'novo' || played },
+      played,
+      lights,
+      due,
+      mistakes,
+      aim,
+    }),
     view,
     slot,
+    played ? h('ul', { class: 'legend', 'aria-label': 'Cores das luzes' }, Object.keys(STATUS_NAMES).map((key) => h('li', {}, badge(key)))) : null,
   ])];
 }
 

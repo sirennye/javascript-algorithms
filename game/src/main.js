@@ -102,7 +102,6 @@ function homeView() {
   const lit = lights.filter((state) => ['praticado', 'dominado'].includes(state)).length;
 
   return [h('main', { class: first ? 'home opening' : 'home' }, [
-    h('div', { class: 'sky', 'aria-hidden': 'true' }, h('i'), h('i')),
     h('div', { class: 'intro' }, [
       logo(),
       h('p', {}, 'Um ponteiro ficou nulo e os dados perderam-se na memória. Executa tu os algoritmos e volta a ligar cada estrutura.'),

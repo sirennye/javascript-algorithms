@@ -240,7 +240,7 @@ class Board {
     /** Voz do nível, com note(id) para cada bloco que pousa. Sem ela, a cena é muda. */
     this.sound = null;
     this.slot = null;
-    if (this.floor) this.floor.visible = true;
+    if (this.floor) this.floor.position.y = 0;
     this.tight = false;
     this.tweens = [];
     this.speed = 1;
@@ -629,15 +629,14 @@ class Board {
   }
 
   /**
-   * Estação da página inicial: um disco de circuito com aro cromado, a flutuar no espaço.
-   * Tapa o chão infinito dos níveis, para se ver o céu à volta.
+   * Mapa da página inicial: um disco de circuito com aro cromado, encaixado na placa de memória.
    */
   station({ x: [left, right], z: [back, front] }) {
     if (!this.renderer) return;
     const { kit, narrow } = this;
     const [x, z] = [(left + right) / 2, (back + front) / 2];
     const radius = Math.hypot(right - left, front - back) / 2 + 0.5;
-    this.floor.visible = false;
+    this.floor.position.y = -0.04;
     if (!this.disc) {
       this.disc = ['map', 'roughnessMap'].map((name) => {
         const copy = this.floor.material[name].clone();
@@ -652,22 +651,14 @@ class Board {
     top.position.set(x, 0, z);
     top.receiveShadow = true;
     this.world.add(top);
-    const ring = (size, tube, height, tilt = 0) => kit.add('metal', new TorusGeometry(size, tube, 16, 180), '#ffffff', [
+    const ring = (size, tube, height) => kit.add('metal', new TorusGeometry(size, tube, 16, 180), '#ffffff', [
       x, height, z,
-    ], [Math.PI / 2 + tilt, 0, 0]);
-    kit.tube('metal', '#8fa3d8', radius, 0.5, [x, -0.27, z], 96);
-    kit.tube('matte', '#17246b', radius * 0.8, 0.9, [x, -0.9, z], 64);
+    ], [Math.PI / 2, 0, 0]);
     ring(radius + 0.1, 0.24, -0.06);
     ring(radius - 0.75, 0.035, 0.03);
     if (!narrow) {
-      // Órbita inclinada, com um satélite.
-      const [orbit, tilt, turn] = [radius + 1, 0.16, -0.55];
-      ring(orbit, 0.045, 0.3, tilt);
-      kit.add('metal', new SphereGeometry(0.34, 32, 20), '#ffffff', [
-        x + Math.cos(turn) * orbit,
-        0.3 - Math.sin(turn) * orbit * Math.sin(tilt),
-        z + Math.sin(turn) * orbit * Math.cos(tilt),
-      ]);
+      // Aro fino à volta do disco.
+      ring(radius + 0.9, 0.05, 0.03);
     }
     // Luzes a dar a volta ao aro.
     const steps = 60;
@@ -690,6 +681,8 @@ class Board {
     });
     const length = legs.reduce((sum, leg) => sum + leg.length, 0);
     for (let run = 0; run < 5; run += 1) this.routes.push({ legs, length });
+    const around = radius + 1.2;
+    this.scenery({ x: [x - around, x + around], z: [z - around, z + around] }, { open: true });
     if (narrow) return;
     ramStick(kit, x, back - 1.3, 5);
     [-1, 1].forEach((side) => {

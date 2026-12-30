@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<title>Bina, a robô do jogo</title>
+<meta name="claude:search" content="Personagem 3D de um jogo de algoritmos: uma robô de IA kawaii, com tranças em lista ligada, saia em array e uma árvore binária ao peito. Roda-se com o dedo, mudam-se as expressões e as cores. Fundo escuro de placa de circuito.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--noite:#03130e;--placa:#123a2c;--linha:#4f8f78;--texto:#e6f4ed;--suave:#a3c4b6}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--noite);color:var(--texto);font:16px/1.45 Lexend,'Segoe UI',system-ui,sans-serif;overflow:hidden}
+main{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+header{padding:18px 20px 0;text-align:center}
+h1{margin:0;font-size:clamp(34px,7vw,52px);line-height:1.05}
+p{margin:4px 0 0;color:var(--suave)}
+#palco{position:relative;touch-action:pan-y;cursor:grab}
+#palco:active{cursor:grabbing}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#nomes b{position:absolute;left:0;top:0;padding:4px 10px;border-radius:6px;background:#fff;color:#04261b;font-size:14px;font-weight:600;white-space:nowrap;pointer-events:none}
+footer{display:grid;gap:10px;padding:8px 16px 18px;justify-items:center}
+.linha{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
+button{font:inherit;color:inherit;min-height:44px;padding:6px 14px;border:2px solid var(--linha);border-radius:8px;background:var(--noite);cursor:pointer}
+button:hover{background:var(--placa)}
+button[aria-pressed=true]{background:var(--texto);border-color:var(--texto);color:#04261b;font-weight:600}
+:focus-visible{outline:3px solid #ffd35c;outline-offset:3px}
+.cor{width:44px;padding:0;border-radius:50%;background:var(--c)!important}
+.cor[aria-pressed=true]{border:4px solid #fff}
+@media(max-width:480px){button{padding:6px 11px;font-size:15px}.cor{padding:0}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Bina</h1><p id="fala" aria-live="polite">Toca nela, ou arrasta para a rodar.</p></header>
+<div id="palco"><div id="nomes" hidden></div></div>
+<footer>
+<div class="linha" id="estados" role="group" aria-label="Expressão"></div>
+<div class="linha"><span class="linha" id="cores" role="group" aria-label="Cor"></span><button id="feita" aria-pressed="false">De que é feita</button></div>
+</footer>
+</main>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

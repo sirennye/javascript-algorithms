@@ -11,10 +11,10 @@ function fly(element, from) {
   const to = element.getBoundingClientRect();
   element.animate([
     {
-      translate: `${from.left - to.left}px ${from.top - to.top}px`, scale: 1.04, background: '#ffd35c', color: '#04261b',
+      translate: `${from.left - to.left}px ${from.top - to.top}px`, scale: 1.04, background: '#d2f24a', color: '#0a1036',
     },
     {
-      translate: '0 0', scale: 1, background: '#ffd35c', color: '#04261b', offset: 0.7,
+      translate: '0 0', scale: 1, background: '#d2f24a', color: '#0a1036', offset: 0.7,
     },
     { translate: '0 0', scale: 1 },
   ], { duration: 520, easing: 'cubic-bezier(.2, .9, .25, 1)' });

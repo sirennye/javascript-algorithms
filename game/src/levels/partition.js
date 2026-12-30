@@ -56,7 +56,7 @@ function setup({ board }, input, tints) {
     pointers(i, j) {
       if (!tints) return;
       board.pointer('j', x(j), { side: 1 });
-      board.pointer('i', i < 0 ? x(0) - board.pitch * 0.85 : x(i), { color: '#ffd35c', side: -1 });
+      board.pointer('i', i < 0 ? x(0) - board.pitch * 0.85 : x(i), { color: '#d2f24a', side: -1 });
     },
     async swap(from, to) {
       const [moving, other] = [array[from], array[to]];

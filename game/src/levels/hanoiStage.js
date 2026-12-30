@@ -1,11 +1,11 @@
 import { LatheGeometry, Mesh, Vector2 } from 'three';
 import {
-  onFloor, rounded, solid, sticker, textTexture,
+  onFloor, rounded, gel, solid, sticker, textTexture,
 } from '../scene/board';
 import { COLORS } from '../scene/kit';
 
 export const POLES = ['A', 'B', 'C'];
-const INK = '#08372a';
+const INK = '#0a1036';
 const top = (pile) => pile[pile.length - 1];
 
 /** Disco com furo e arestas redondas. */
@@ -58,7 +58,7 @@ export function hanoiStage({ board }, { discs, piles, calls = false }) {
     const letter = onFloor(sticker(textTexture(name, { size: 190 }), 0.95, 0.95));
     letter.position.set(x(name), 0.04, widest + 0.68);
     board.world.add(letter);
-    const material = solid(COLORS.gold, { metalness: 0.9, roughness: 0.3 });
+    const material = solid(COLORS.gold, { metalness: 0.9, roughness: 0.12 });
     const post = rounded(0.24, rod, 0.24, material, 0.1);
     post.position.y = floor + rod / 2;
     board.piece(name, {
@@ -77,7 +77,7 @@ export function hanoiStage({ board }, { discs, piles, calls = false }) {
     board.name(name, `${name}: ${down || 'vazia'}`, `Haste ${name}: ${down ? what : 'vazia'}`);
   });
   POLES.forEach((name) => piles[name].forEach((disc, level) => {
-    const material = solid(disc % 2 ? '#d3efe3' : '#ff9d7a', { roughness: 0.28 });
+    const material = gel(disc % 2 ? '#e6edff' : '#ff8fc8');
     const number = sticker(textTexture(disc, { color: INK, size: 200 }), thick * 1.05, thick * 1.05);
     number.position.set(0, thick / 2, radius(disc) + 0.01);
     board.piece(`disco-${disc}`, {
@@ -124,7 +124,7 @@ export function hanoiStage({ board }, { discs, piles, calls = false }) {
       }
       stage.shown = [...texts];
       for (; plates < texts.length; plates += 1) {
-        const material = solid('#d3efe3', { roughness: 0.4 });
+        const material = solid('#e6edff', { roughness: 0.4 });
         const tall = step - 0.08;
         const body = rounded(plate, tall, 0.5, material, 0.08);
         body.position.y = tall / 2;

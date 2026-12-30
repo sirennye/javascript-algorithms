@@ -1,4 +1,5 @@
 import './style.css';
+import './y2k.css';
 import { WORLDS, STUDY_LEVELS, findLevel } from './worlds';
 import { getBoard } from './scene/board';
 import { lessonId } from './data/aulas';
@@ -81,7 +82,7 @@ function homeView() {
       const bend = z - 1.42;
       [-0.36, 0, 0.36].forEach((off) => board.trace(pz === z
         ? [[px + 1.6, z + off], [x - 1.6, z + off]]
-        : [[px + off, pz + 1], [px + off, bend + off / 2], [x + off, bend + off / 2], [x + off, z - 1]], lit ? '#ffd35c' : '#1d9a70'));
+        : [[px + off, pz + 1], [px + off, bend + off / 2], [x + off, bend + off / 2], [x + off, z - 1]], lit ? '#d2f24a' : '#3f6bff'));
     });
     const x = ((columns - 1) * stepX) / 2 + 1.75;
     const z = ((rows - 1) * stepZ) / 2 + 1.1;

@@ -31,6 +31,34 @@ export function questionFilm({ id }) {
   return film;
 }
 
+/** Fecha a resposta e marca as opções: a certa e, se for outra, a que foi escolhida. */
+export function lockAnswer(field, question, answer) {
+  const right = isCorrect(question, answer);
+  field.querySelectorAll('input').forEach((input) => { input.disabled = true; });
+  if (question.tipo !== 'escolha') {
+    field.classList.add(right ? 'is-right' : 'is-wrong');
+    return;
+  }
+  field.querySelectorAll('.option').forEach((option, index) => {
+    const good = index === question.resposta;
+    if (!good && index !== answer) return;
+    option.classList.add(good ? 'is-right' : 'is-wrong');
+    let text = good ? 'Resposta certa' : 'A tua resposta';
+    if (good && right) text = 'A tua resposta, certa';
+    option.append(h('span', { class: 'mark' }, text));
+  });
+}
+
+/** Diz se a resposta está certa e porquê. */
+export function showVerdict(verdict, question, right, ...more) {
+  verdict.classList.add(right ? 'hit' : 'miss');
+  verdict.replaceChildren(
+    h('p', { class: 'answer' }, right ? 'Certo!' : `Errado. A resposta é: ${answerText(question, question.resposta)}`),
+    h('p', {}, question.explicacao),
+    ...more,
+  );
+}
+
 /** Antes de ver as opções, explicar por palavras próprias. Resolve com o texto, que pode ficar vazio. */
 function ownWords(parent, question) {
   return new Promise((resolve) => {
@@ -86,16 +114,15 @@ export async function askQuestion(parent, original, nextText, { explain = false 
       sure = !(event.submitter && event.submitter.value === 'nao');
       saveAnswer(question, answer, right, sure);
       film.play('solve');
-      verdict.className = `verdict ${right ? 'hit' : 'miss'}`;
-      verdict.replaceChildren(
-        h('p', {}, h('b', {}, right ? 'Certo.' : `A resposta é: ${answerText(question, question.resposta)}`)),
-        h('p', {}, question.explicacao),
+      showVerdict(
+        verdict,
+        question,
+        right,
         ...(words ? [h('p', { class: 'words' }, h('b', {}, 'Compara com o que escreveste: '), words)] : []),
         ...(right === sure ? [] : [h('p', { class: 'note' }, right ? CALIBRATION.luck : CALIBRATION.sureWrong)]),
         h('p', { class: 'note' }, `Tema: ${question.tema}`),
       );
-      field.querySelectorAll('input').forEach((input) => { input.disabled = true; });
-      if (field.matches('input')) field.disabled = true;
+      lockAnswer(field, question, answer);
       form.querySelectorAll(':scope > .words').forEach((item) => item.remove());
       [label, doubt].forEach((item) => item.remove());
       button.textContent = nextText;

@@ -4,7 +4,9 @@ import {
 } from '../engine/exam';
 import { h } from './dom';
 import { saveAnswer, saveExam } from './progress';
-import { answerField, questionFilm } from './question';
+import {
+  answerField, lockAnswer, questionFilm, showVerdict,
+} from './question';
 
 /** Pergunta corrigida, fechada numa linha. A explicação e a animação só se criam ao abrir. */
 function corrected(question, answer, right, number) {
@@ -34,6 +36,8 @@ function corrected(question, answer, right, number) {
 export function examView(world) {
   const questions = pickQuestions(bank.perguntas, world?.themes, world ? 8 : 16);
   const answers = questions.map(() => '');
+  /** Perguntas já confirmadas: a resposta delas não muda. */
+  const checked = questions.map(() => false);
   const id = world ? `exame-${world.id}` : 'exame-geral';
   const back = world ? `#mundo-${world.id}` : '#';
   const name = world ? `Exame de ${world.name}` : 'Exame geral';
@@ -45,7 +49,9 @@ export function examView(world) {
     const correct = marks.filter(Boolean).length;
     const { points, passed } = grade(correct, questions.length);
     saveExam(id, points);
-    questions.forEach((question, index) => saveAnswer(question, answers[index], marks[index], null));
+    questions.forEach((question, index) => {
+      if (!checked[index]) saveAnswer(question, answers[index], marks[index], null);
+    });
     const again = h('button', { type: 'button', class: 'main' }, 'Fazer outro exame');
     again.addEventListener('click', () => {
       const fresh = examView(world);
@@ -88,34 +94,65 @@ export function examView(world) {
     const last = at === questions.length - 1;
     const title = h('h1', { tabindex: -1, class: 'enunciado' }, question.enunciado);
 
-    const field = answerField(question, answers[at], (value) => { answers[at] = value; });
-
-    const blank = () => answers.filter((answer) => answer === '').length;
-    const form = h('form', {}, [
-      h('p', { class: 'note' }, `Pergunta ${at + 1} de ${questions.length}`),
-      title,
-      questionFilm(question).element,
-      field,
-      h('div', { class: 'row' }, [
-        h('button', { class: 'main', type: 'submit' }, last ? 'Entregar exame' : 'Pergunta seguinte'),
-        at ? h('button', { class: 'plain', type: 'button', onclick: () => { at -= 1; ask(); } }, 'Anterior') : null,
-      ]),
+    const number = at;
+    const field = answerField(question, answers[at], (value) => { answers[number] = value; });
+    const film = questionFilm(question);
+    const verdict = h('div', { class: 'verdict', role: 'status' });
+    const nextText = last ? 'Entregar exame' : 'Pergunta seguinte';
+    const button = h('button', { class: 'main', type: 'submit' }, 'Confirmar resposta');
+    const skip = h('button', { class: 'plain', type: 'button' }, last ? 'Entregar sem responder' : 'Saltar');
+    const row = h('div', { class: 'row' }, [
+      button,
+      skip,
+      at ? h('button', { class: 'plain', type: 'button', onclick: () => { at -= 1; ask(); } }, 'Anterior') : null,
     ]);
-    const warning = h('p', { class: 'feedback miss', role: 'status' });
-    form.append(warning);
+    const form = h('form', {}, [
+      h('p', { class: 'note' }, `Pergunta ${at + 1} de ${questions.length}`), title, film.element, field, verdict, row,
+    ]);
+
+    const confirmed = () => {
+      lockAnswer(field, question, answers[number]);
+      showVerdict(verdict, question, isCorrect(question, answers[number]));
+      skip.remove();
+      button.textContent = nextText;
+      // Correção, solução animada e botão ficam juntos, por cima das opções.
+      film.element.after(verdict, row);
+      film.play('solve');
+    };
     let warned = false;
-    form.addEventListener('submit', (event) => {
-      event.preventDefault();
+    const next = () => {
+      const blank = answers.filter((answer, index) => !checked[index]).length;
       if (!last) {
         at += 1;
         ask();
-      } else if (blank() && !warned) {
+      } else if (blank && !warned) {
         warned = true;
-        warning.textContent = `Tens ${blank() === 1 ? '1 pergunta' : `${blank()} perguntas`} por responder. Carrega outra vez para entregar assim.`;
+        verdict.append(h('p', { class: 'warning' }, `Tens ${blank === 1 ? '1 pergunta' : `${blank} perguntas`} por confirmar. Carrega outra vez para entregar assim.`));
       } else {
+        // Uma resposta que não foi confirmada não conta.
+        checked.forEach((done, index) => { if (!done) answers[index] = ''; });
         results();
       }
+    };
+    skip.addEventListener('click', next);
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      if (checked[number]) {
+        next();
+        return;
+      }
+      if (String(answers[number]).trim() === '') {
+        verdict.replaceChildren(h('p', {}, `Escolhe ou escreve uma resposta primeiro, ou carrega em "${skip.textContent}".`));
+        return;
+      }
+      checked[number] = true;
+      saveAnswer(question, answers[number], isCorrect(question, answers[number]), null);
+      confirmed();
+      button.focus({ preventScroll: true });
+      const { top } = film.element.getBoundingClientRect();
+      if (top < 0 || form.getBoundingClientRect().bottom > window.innerHeight) film.element.scrollIntoView();
     });
+    if (checked[number]) confirmed();
     main.replaceChildren(form);
     title.focus({ preventScroll: true });
     window.scrollTo(0, 0);

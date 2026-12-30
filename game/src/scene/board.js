@@ -1,5 +1,6 @@
 import {
-  AdditiveBlending, BackSide, BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DirectionalLight,
+  AdditiveBlending, BackSide, BoxGeometry, CanvasTexture,
+  CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight,
   Fog, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshPhysicalMaterial,
   MeshStandardMaterial,
   NeutralToneMapping, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Quaternion, RingGeometry, Scene,
@@ -170,7 +171,8 @@ class Board {
     const rim = new DirectionalLight('#8fe4ff', 1);
     rim.position.set(8, 6, -12);
     this.rim = rim;
-    scene.add(sun, rim, boardFloor());
+    this.floor = boardFloor();
+    scene.add(sun, rim, this.floor);
     this.glow = glowTexture();
     this.beam = beamTexture();
     // As sombras só se refazem quando alguma peça se mexe, não a cada passagem das luzes.
@@ -238,6 +240,7 @@ class Board {
     /** Voz do nível, com note(id) para cada bloco que pousa. Sem ela, a cena é muda. */
     this.sound = null;
     this.slot = null;
+    if (this.floor) this.floor.visible = true;
     this.tight = false;
     this.tweens = [];
     this.speed = 1;
@@ -625,29 +628,78 @@ class Board {
     });
   }
 
-  /** Fila de peças altas à volta do mapa, para a câmara passar entre elas. */
-  skyline({ x: [left, right], z: [back, front] }) {
-    // Anel cromado à volta do mapa: assenta à frente e levanta-se atrás.
-    const radius = Math.hypot(right - left, front - back) / 2 + (this.narrow ? 0.4 : 0.9);
-    [[0, 0.13, 0.2], [0.75, 0.05, 0.26]].forEach(([more, tube, tilt]) => {
-      const size = radius + more;
-      this.kit.add('metal', new TorusGeometry(size, tube, 14, 160), '#ffffff', [
-        (left + right) / 2, 0.12 + size * Math.sin(tilt), (back + front) / 2,
-      ], [Math.PI / 2 + tilt, 0, 0]);
+  /**
+   * Estação da página inicial: um disco de circuito com aro cromado, a flutuar no espaço.
+   * Tapa o chão infinito dos níveis, para se ver o céu à volta.
+   */
+  station({ x: [left, right], z: [back, front] }) {
+    if (!this.renderer) return;
+    const { kit, narrow } = this;
+    const [x, z] = [(left + right) / 2, (back + front) / 2];
+    const radius = Math.hypot(right - left, front - back) / 2 + 0.5;
+    this.floor.visible = false;
+    if (!this.disc) {
+      this.disc = ['map', 'roughnessMap'].map((name) => {
+        const copy = this.floor.material[name].clone();
+        copy.repeat.setScalar(radius / 7.5);
+        return copy;
+      });
+    }
+    const [map, roughnessMap] = this.disc;
+    const top = onFloor(new Mesh(new CircleGeometry(radius, 96), new MeshStandardMaterial({
+      color: '#dfe6ff', map, roughnessMap, metalness: 0.15,
+    })));
+    top.position.set(x, 0, z);
+    top.receiveShadow = true;
+    this.world.add(top);
+    const ring = (size, tube, height, tilt = 0) => kit.add('metal', new TorusGeometry(size, tube, 16, 180), '#ffffff', [
+      x, height, z,
+    ], [Math.PI / 2 + tilt, 0, 0]);
+    kit.tube('metal', '#8fa3d8', radius, 0.5, [x, -0.27, z], 96);
+    kit.tube('matte', '#17246b', radius * 0.8, 0.9, [x, -0.9, z], 64);
+    ring(radius + 0.1, 0.24, -0.06);
+    ring(radius - 0.75, 0.035, 0.03);
+    if (!narrow) {
+      // Órbita inclinada, com um satélite.
+      const [orbit, tilt, turn] = [radius + 1, 0.16, -0.55];
+      ring(orbit, 0.045, 0.3, tilt);
+      kit.add('metal', new SphereGeometry(0.34, 32, 20), '#ffffff', [
+        x + Math.cos(turn) * orbit,
+        0.3 - Math.sin(turn) * orbit * Math.sin(tilt),
+        z + Math.sin(turn) * orbit * Math.cos(tilt),
+      ]);
+    }
+    // Luzes a dar a volta ao aro.
+    const steps = 60;
+    const lane = radius - 0.42;
+    const at = (step) => {
+      const turn = (step / steps) * Math.PI * 2;
+      return [x + Math.cos(turn) * lane, z + Math.sin(turn) * lane];
+    };
+    const legs = Array.from({ length: steps }, (_, step) => {
+      const [[fromX, fromZ], [toX, toZ]] = [at(step), at(step + 1)];
+      const length = Math.hypot(toX - fromX, toZ - fromZ);
+      return {
+        x: fromX,
+        z: fromZ,
+        dx: (toX - fromX) / length,
+        dz: (toZ - fromZ) / length,
+        length,
+        angle: -Math.atan2(toZ - fromZ, toX - fromX),
+      };
     });
-    if (this.narrow) return;
-    const { kit } = this;
-    [0, 1, 2, 3].forEach((item) => {
-      const z = front + 1.6 - item * 2.6;
-      capacitor(kit, left - 1.9 - (item % 2) * 1.2, z, 0.5, 1.5 + (item % 3) * 0.35);
-      capacitor(kit, right + 2.1 + (item % 2) * 1.2, z - 1, 0.5, 1.4 + (item % 3) * 0.3);
+    const length = legs.reduce((sum, leg) => sum + leg.length, 0);
+    for (let run = 0; run < 5; run += 1) this.routes.push({ legs, length });
+    if (narrow) return;
+    ramStick(kit, x, back - 1.3, 5);
+    [-1, 1].forEach((side) => {
+      [0, 1, 2].forEach((item) => {
+        capacitor(kit, x + side * (radius - 1.45), z - 1.3 + item * 1.15, 0.4, 1.25 - item * 0.2);
+      });
+      coil(kit, x + side * 4.3, front - 0.9);
+      resistor(kit, x + side * 3.1, front - 0.3);
+      resistor(kit, x + side * 3.1, front - 1.2, '#ff7a3c');
     });
-    [0, 1].forEach((item) => {
-      ramStick(kit, left - 6.4, front + 0.6 - item * 1.3, 5);
-      ramStick(kit, (left + right) / 2 - 1.5, back - 3.4 - item * 1.3, 6.5);
-    });
-    coil(kit, left - 4.6, back + 1);
-    coil(kit, left - 6.3, back + 1);
   }
 
   chip({

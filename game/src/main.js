@@ -5,6 +5,7 @@ import { getBoard } from './scene/board';
 import { lessonId } from './data/aulas';
 import { STATUS_NAMES } from './engine/study';
 import { badge, h } from './ui/dom';
+import { logo } from './ui/logo';
 import { filmPlayer } from './anim/player';
 import { coverOf } from './anim/scenes/covers';
 import { examStatus, status, study } from './ui/progress';
@@ -87,9 +88,9 @@ function homeView() {
     const x = ((columns - 1) * stepX) / 2 + 1.75;
     const z = ((rows - 1) * stepZ) / 2 + 1.1;
     const box = { x: [-x, x], y: [0, 0.6], z: [-z, z] };
-    board.frame(box, wide ? 1.12 : 2);
-    board.scenery(box, { open: true });
-    board.skyline(box);
+    const room = wide ? { x: [-x - 2.4, x + 1.3], y: box.y, z: [-z - 1.4, z + 1.2] } : { ...box, z: [-z - 1.2, z] };
+    board.frame(room, wide ? 0.98 : 1.7);
+    board.station(box);
     if (!first) return;
     board.flyIn({
       from: [-x - 7, 1.1, z + 2.5], over: [-x * 0.5, 3.2, z + 9], look: [x * 0.4, 0.8, -z - 3],
@@ -97,10 +98,14 @@ function homeView() {
   };
   getBoard().then((board) => { if (view.isConnected) build(board); });
 
+  const lights = WORLDS.flatMap(statuses);
+  const lit = lights.filter((state) => ['praticado', 'dominado'].includes(state)).length;
+
   return [h('main', { class: first ? 'home opening' : 'home' }, [
+    h('div', { class: 'sky', 'aria-hidden': 'true' }, h('i'), h('i')),
     h('div', { class: 'intro' }, [
-      h('h1', { tabindex: -1 }, 'Próximo passo'),
-      h('p', {}, 'Entra na memória do computador e executa tu os algoritmos do teste de AED.'),
+      logo(),
+      h('p', {}, 'O computador da nave parou. Entra na memória dele e executa tu os algoritmos, um passo de cada vez.'),
       h('div', { class: 'row' }, [
         due ? h('a', { class: 'main', href: '#revisao' }, `Revisão do dia: ${due} para rever`) : null,
         next ? h('a', { class: due ? 'plain' : 'main', href: `#nivel-${next.id}` }, nextText) : null,
@@ -108,7 +113,11 @@ function homeView() {
         h('a', { class: 'plain', href: '#exame-geral' }, 'Exame geral'),
         mistakes ? h('a', { class: 'plain', href: '#erros' }, `Os teus erros: ${mistakes}`) : null,
       ]),
-      h('p', { class: 'note' }, 'Cada luz de um chip é um nível ou exame:'),
+      h('div', { class: 'power' }, [
+        h('p', {}, h('b', {}, `${lit} de ${lights.length} luzes acesas`)),
+        h('div', { class: 'beads', 'aria-hidden': 'true' }, lights.map((state) => h('i', { class: state }))),
+        h('p', { class: 'note' }, 'Cada luz é um nível ou exame. Acende-se quando o praticas.'),
+      ]),
       h('ul', { class: 'legend' }, Object.keys(STATUS_NAMES).map((key) => h('li', {}, badge(key)))),
     ]),
     view,

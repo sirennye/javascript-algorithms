@@ -105,7 +105,7 @@ function homeView() {
     h('div', { class: 'sky', 'aria-hidden': 'true' }, h('i'), h('i')),
     h('div', { class: 'intro' }, [
       logo(),
-      h('p', {}, 'O computador da nave parou. Entra na memória dele e executa tu os algoritmos, um passo de cada vez.'),
+      h('p', {}, 'Um ponteiro ficou nulo e os dados perderam-se na memória. Executa tu os algoritmos e volta a ligar cada estrutura.'),
       h('div', { class: 'row' }, [
         due ? h('a', { class: 'main', href: '#revisao' }, `Revisão do dia: ${due} para rever`) : null,
         next ? h('a', { class: due ? 'plain' : 'main', href: `#nivel-${next.id}` }, nextText) : null,
